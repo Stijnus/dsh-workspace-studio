@@ -7,6 +7,11 @@ below after npm confirms the version.
 
 ## Trusted publishing (one-time setup)
 
+0.3.0 was the bootstrap release: the package did not exist yet, so it was
+published manually with `npm publish` after the account's 2FA check. It carries
+no provenance attestation. Configure trusted publishing for `dsh-workspace-studio`
+before the 0.3.1 tag so subsequent releases carry provenance.
+
 npm trusted publishing is configured per package. The previous
 `dsh-move-to-workspace` package had its provider configured; the renamed
 `dsh-workspace-studio` package needs the same one-time setup before its first

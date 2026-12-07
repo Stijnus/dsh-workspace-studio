@@ -3,7 +3,6 @@
 [English](./README.md) · [中文](./README.zh-CN.md)
 
 [![npm version](https://img.shields.io/npm/v/dsh-workspace-studio?label=npm&color=blue)](https://www.npmjs.com/package/dsh-workspace-studio)
-[![npm provenance](https://img.shields.io/badge/npm%20provenance-SLSA%20v1-brightgreen)](https://www.npmjs.com/package/dsh-workspace-studio)
 [![release](https://github.com/Stijnus/dsh-workspace-studio/actions/workflows/release.yml/badge.svg)](https://github.com/Stijnus/dsh-workspace-studio/actions/workflows/release.yml)
 [![license](https://img.shields.io/npm/l/dsh-workspace-studio)](LICENSE)
 
@@ -30,6 +29,14 @@ remove closed conversations — all from the sidebar.
 - **Branch rail.** Forked conversations sit directly under their parent on one
   rail; the branch-count chip toggles the branch and survives overlays from
   other sidebar plugins.
+
+## Provenance
+
+0.3.0 was the bootstrap release and was published manually to claim the package
+name; it does **not** carry an npm provenance attestation. From 0.3.1 onward,
+the GitHub release workflow publishes with trusted publishing and SLSA
+provenance. Verify with `npm view dsh-workspace-studio@<version>
+dist.attestations`.
 
 ## Install
 
