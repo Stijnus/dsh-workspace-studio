@@ -1,7 +1,7 @@
 {
-  "name": "dsh-move-to-workspace",
-  "version": "0.2.0",
-  "description": "Move a DeepSeek Harness conversation into another workspace: copies the transcript into a new session bound to the target folder, archives the original, and can register a new workspace folder from the picker.",
+  "name": "dsh-workspace-studio",
+  "version": "0.3.0",
+  "description": "Organize the DeepSeek Harness sidebar: group workspaces into collapsible sections with an AI organizer, move conversations between workspaces, bulk-organize a folder, and delete closed conversations.",
   "type": "module",
   "license": "MIT",
   "main": "index.js",
@@ -14,6 +14,9 @@
     "dsh-plugin",
     "deepseek-harness",
     "workspace",
+    "sidebar",
+    "sections",
+    "organizer",
     "conversation",
     "session",
     "move"
@@ -23,19 +26,27 @@
   },
   "exports": {
     ".": "./index.js",
+    "./sections": "./sections.js",
     "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "sections.js",
+    "organizer.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "sections.json",
+    "docs",
     "README.md",
+    "README.zh-CN.md",
     "CHANGELOG.md",
+    "LICENSE",
     "scripts/registry-doctor.mjs"
   ],
   "dsh": {
@@ -47,24 +58,25 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-workspace",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-context-menu"
       ]
     },
     "catalog": {
       "summary": {
-        "en": "Move a conversation into another workspace — or organize a whole folder of them at once — with the original archived and restorable.",
-        "zh": "把会话移动到其他工作区，或一次整理一个文件夹下的全部会话；原会话归档且可恢复。"
+        "en": "Organize the sidebar: collapsible workspace sections with an AI organizer, conversation moves between workspaces, bulk organize, and conversation delete.",
+        "zh": "整理侧边栏：可折叠的工作区分区与 AI 整理器、会话跨工作区移动、批量整理以及会话删除。"
       },
-      "category": "workflow"
+      "category": "ui-experience"
     }
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Stijnus/dsh-move-to-workspace.git"
+    "url": "git+https://github.com/Stijnus/dsh-workspace-studio.git"
   },
-  "homepage": "https://github.com/Stijnus/dsh-move-to-workspace#readme",
+  "homepage": "https://github.com/Stijnus/dsh-workspace-studio#readme",
   "bugs": {
-    "url": "https://github.com/Stijnus/dsh-move-to-workspace/issues"
+    "url": "https://github.com/Stijnus/dsh-workspace-studio/issues"
   },
   "engines": {
     "dsh": ">=0.2.2-rc.5 <0.3.0-0"

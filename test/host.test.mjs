@@ -36,7 +36,7 @@ function captureRoute({ admit = () => ({ rejection: 401 }), ...services } = {}) 
     webServer: {
       register(value) {
         routes.push(value)
-        if (value.path === '/move-to-workspace') route = value
+        if (value.path === '/api/workspace-studio/move') route = value
         return () => {}
       },
     },
@@ -61,7 +61,7 @@ function request(method, contentType, body) {
 }
 
 test('exports the Harness plugin contract', () => {
-  assert.equal(plugin.name, 'move-to-workspace')
+  assert.equal(plugin.name, 'workspace-studio-moves')
   assert.equal(typeof plugin.apply, 'function')
   for (const service of ['connection', 'webServer', 'workspaceRegistry', 'sessionPersistence', 'sessionQuery']) {
     assert.ok(plugin.inject.includes(service), `inject includes ${service}`)
@@ -139,9 +139,9 @@ test('tokenizeProjectText normalizes plural words and drops glue words', () => {
 test('registers the move and organize endpoints', () => {
   const route = captureRoute()
   assert.deepEqual(route.routes.map((candidate) => [candidate.kind, candidate.path]), [
-    ['exact', '/move-to-workspace'],
-    ['exact', '/organize'],
-    ['exact', '/delete-session'],
+    ['exact', '/api/workspace-studio/move'],
+    ['exact', '/api/workspace-studio/organize'],
+    ['exact', '/api/workspace-studio/delete-session'],
   ])
   assert.equal(typeof route.handler, 'function')
   assert.equal(typeof route.routes[1].handler, 'function')
@@ -292,7 +292,7 @@ test('applying a target for an already registered folder reuses it instead of cr
         create: async (path) => { createCalls += 1; return { id: 'new', title: 'real', path, sessionIds: [] } },
       },
     })
-    const organize = route.routes.find((candidate) => candidate.path === '/organize')
+    const organize = route.routes.find((candidate) => candidate.path === '/api/workspace-studio/organize')
     const { req, emit } = request('POST', 'application/json', JSON.stringify({ mode: 'apply', targets: [{ path: link, sessionIds: [] }] }))
     const res = fakeResponse()
     const pending = organize.handler(req, res)
@@ -326,7 +326,7 @@ test('a workspace that adopts an already accounted session releases it', async (
         create: async () => created,
       },
     })
-    const organize = route.routes.find((candidate) => candidate.path === '/organize')
+    const organize = route.routes.find((candidate) => candidate.path === '/api/workspace-studio/organize')
     const { req, emit } = request('POST', 'application/json', JSON.stringify({ mode: 'apply', targets: [{ path: folder, sessionIds: [] }] }))
     const res = fakeResponse()
     const pending = organize.handler(req, res)
@@ -610,7 +610,7 @@ test('the delete endpoint rejects a malformed session id without touching storag
     workspaceRegistry: { list: () => [], archivedSessionIds: [], pinnedSessionIds: [] },
     sessionPersistence: { stat: async () => { calls.push('stat'); return undefined } },
   })
-  const remove = route.routes.find((candidate) => candidate.path === '/delete-session')
+  const remove = route.routes.find((candidate) => candidate.path === '/api/workspace-studio/delete-session')
   const { req, emit } = request('POST', 'application/json', JSON.stringify({ sessionId: '../session' }))
   const res = fakeResponse()
   const pending = remove.handler(req, res)
@@ -669,7 +669,7 @@ test('the plan endpoint scopes to one workspace and leaves other workspaces alon
           : undefined
       },
     })
-    const organize = route.routes.find((candidate) => candidate.path === '/organize')
+    const organize = route.routes.find((candidate) => candidate.path === '/api/workspace-studio/organize')
     const { req, emit } = request('POST', 'application/json', JSON.stringify({ mode: 'plan', workspaceId: 'w1' }))
     const res = fakeResponse()
     const pending = organize.handler(req, res)
@@ -693,7 +693,7 @@ test('the plan endpoint refuses an unknown workspace id', async () => {
     admit: () => ({ peer: { principal: { kind: 'owner' } } }),
     workspaceRegistry: { list: () => [], archivedSessionIds: [], pinnedSessionIds: [] },
   })
-  const organize = route.routes.find((candidate) => candidate.path === '/organize')
+  const organize = route.routes.find((candidate) => candidate.path === '/api/workspace-studio/organize')
   const { req, emit } = request('POST', 'application/json', JSON.stringify({ mode: 'plan', workspaceId: 'missing' }))
   const res = fakeResponse()
   const pending = organize.handler(req, res)

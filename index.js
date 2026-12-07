@@ -1,5 +1,5 @@
 /**
- * Host half of move-to-workspace.
+ * Host half of dsh-workspace-studio (conversation moves).
  *
  * A conversation's Workspace is fixed by the directory it started in: the
  * registry validates `SessionHeader.cwd` against the Workspace path at attach
@@ -11,10 +11,10 @@
  * the operation and the one same-origin endpoint it calls.
  *
  * Two endpoints:
- * - `POST /move-to-workspace` — `{ sessionId, workspaceId }` → the moved Session.
- * - `POST /organize` — `{ mode: 'plan' }` previews a bulk organization, and
+ * - `POST /api/workspace-studio/move` — `{ sessionId, workspaceId }` → the moved Session.
+ * - `POST /api/workspace-studio/organize` — `{ mode: 'plan' }` previews a bulk organization, and
  *   `{ mode: 'apply', targets }` applies the selected workspace groups.
- * - `POST /delete-session` — `{ sessionId }` permanently removes one closed
+ * - `POST /api/workspace-studio/delete-session` — `{ sessionId }` permanently removes one closed
  *   conversation's stored log, after the Client confirms destruction.
  */
 
@@ -23,24 +23,24 @@ import { lstat, readdir, realpath, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, parse, sep } from 'node:path'
 
-export const name = 'move-to-workspace'
+export const name = 'workspace-studio-moves'
 
 export const inject = ['connection', 'webServer', 'workspaceRegistry', 'sessionPersistence', 'sessionQuery']
 
 /** Same-origin endpoint the Client half posts to. */
-const ENDPOINT = '/move-to-workspace'
+const ENDPOINT = '/api/workspace-studio/move'
 
 /** One move request carries two identifiers. */
 const MAX_BODY_BYTES = 8 * 1024
 
 /** Same-origin endpoint that previews and applies bulk organization. */
-const ORGANIZE_ENDPOINT = '/organize'
+const ORGANIZE_ENDPOINT = '/api/workspace-studio/organize'
 
 /** Organization plans may carry many session identities. */
 const MAX_ORGANIZE_BODY_BYTES = 64 * 1024
 
 /** Same-origin endpoint that permanently deletes one stored conversation. */
-const DELETE_SESSION_ENDPOINT = '/delete-session'
+const DELETE_SESSION_ENDPOINT = '/api/workspace-studio/delete-session'
 
 /** DSH Session ids are one path segment; this also keeps them safe as filenames. */
 const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
@@ -136,7 +136,7 @@ async function serveMove(ctx, request, response) {
       respond(response, error.status, failure(error.code, error.message, error.details))
       return
     }
-    ctx.logger.warn(`move-to-workspace: unexpected failure: ${describeError(error)}`)
+    ctx.logger.warn(`workspace-studio: unexpected failure: ${describeError(error)}`)
     respond(response, 500, failure('move-failed', 'Moving the conversation failed unexpectedly.'))
   }
 }
@@ -250,7 +250,7 @@ async function moveSessionLocked(ctx, sessionId, workspaceId) {
       try {
         await registry.pinSession(copy.sessionId)
       } catch (error) {
-        ctx.logger.warn(`move-to-workspace: could not restore the pin on "${copy.sessionId}": ${describeError(error)}`)
+        ctx.logger.warn(`workspace-studio: could not restore the pin on "${copy.sessionId}": ${describeError(error)}`)
       }
     }
     announceSession(ctx, copy)
@@ -328,7 +328,7 @@ async function copySession(ctx, snapshot, target) {
     try {
       await handle.close()
     } catch (error) {
-      ctx.logger.warn(`move-to-workspace: closing the copied log "${sessionId}" failed: ${describeError(error)}`)
+      ctx.logger.warn(`workspace-studio: closing the copied log "${sessionId}" failed: ${describeError(error)}`)
     }
   }
 
@@ -338,7 +338,7 @@ async function copySession(ctx, snapshot, target) {
     try {
       projections = cache.coldSnapshot?.(header, inheritedEventCount, events)
     } catch (error) {
-      ctx.logger.warn(`move-to-workspace: projection checkpoint for "${sessionId}" failed: ${describeError(error)}`)
+      ctx.logger.warn(`workspace-studio: projection checkpoint for "${sessionId}" failed: ${describeError(error)}`)
     }
   }
   return { sessionId, header, events, projections }
@@ -378,7 +378,7 @@ function announceSession(ctx, copy) {
           }),
     })
   } catch (error) {
-    ctx.logger.warn(`move-to-workspace: could not announce the moved Session: ${describeError(error)}`)
+    ctx.logger.warn(`workspace-studio: could not announce the moved Session: ${describeError(error)}`)
   }
 }
 
@@ -475,7 +475,7 @@ async function serveOrganize(ctx, request, response) {
       respond(response, error.status, failure(error.code, error.message, error.details))
       return
     }
-    ctx.logger.warn('move-to-workspace: organize failed unexpectedly: ' + describeError(error))
+    ctx.logger.warn('workspace-studio: organize failed unexpectedly: ' + describeError(error))
     respond(response, 500, failure('organize-failed', 'Organizing conversations failed unexpectedly.'))
   }
 }
@@ -827,9 +827,9 @@ async function dropDoubleAccountedSessions(ctx, registry, workspace) {
     try {
       await workspace.detachSession(sessionId)
       detached.add(sessionId)
-      ctx.logger.warn('move-to-workspace: released "' + sessionId + '" from the new workspace because "' + owners.get(String(sessionId)) + '" already accounts for it')
+      ctx.logger.warn('workspace-studio: released "' + sessionId + '" from the new workspace because "' + owners.get(String(sessionId)) + '" already accounts for it')
     } catch (error) {
-      ctx.logger.warn('move-to-workspace: could not release "' + sessionId + '": ' + describeError(error))
+      ctx.logger.warn('workspace-studio: could not release "' + sessionId + '": ' + describeError(error))
     }
   }
   return detached
@@ -940,7 +940,7 @@ async function serveDeleteSession(ctx, request, response) {
       respond(response, error.status, failure(error.code, error.message, error.details))
       return
     }
-    ctx.logger.warn('move-to-workspace: delete failed unexpectedly: ' + describeError(error))
+    ctx.logger.warn('workspace-studio: delete failed unexpectedly: ' + describeError(error))
     respond(response, 500, failure('delete-failed', 'Deleting the conversation failed unexpectedly.'))
   }
 }
@@ -1055,7 +1055,7 @@ async function deleteSessionLocked(ctx, sessionId) {
   try {
     ctx.emit('api-session/removed', sessionId)
   } catch (error) {
-    ctx.logger.warn('move-to-workspace: could not announce the removed Session "' + sessionId + '": ' + describeError(error))
+    ctx.logger.warn('workspace-studio: could not announce the removed Session "' + sessionId + '": ' + describeError(error))
   }
   return {
     sessionId,
@@ -1121,7 +1121,7 @@ async function restoreMembership(ctx, registry, sessionId, owners, archived, pin
       }
     } catch (error) {
       restored = false
-      ctx.logger.warn('move-to-workspace: could not restore "' + sessionId + '" to "' + owner.workspace.id + '": ' + describeError(error))
+      ctx.logger.warn('workspace-studio: could not restore "' + sessionId + '" to "' + owner.workspace.id + '": ' + describeError(error))
     }
   }
   if (archived) {
@@ -1129,7 +1129,7 @@ async function restoreMembership(ctx, registry, sessionId, owners, archived, pin
       await registry.archiveSession(sessionId)
     } catch (error) {
       restored = false
-      ctx.logger.warn('move-to-workspace: could not re-archive "' + sessionId + '": ' + describeError(error))
+      ctx.logger.warn('workspace-studio: could not re-archive "' + sessionId + '": ' + describeError(error))
     }
   }
   if (pinned) {
@@ -1137,7 +1137,7 @@ async function restoreMembership(ctx, registry, sessionId, owners, archived, pin
       await registry.pinSession(sessionId)
     } catch (error) {
       restored = false
-      ctx.logger.warn('move-to-workspace: could not re-pin "' + sessionId + '": ' + describeError(error))
+      ctx.logger.warn('workspace-studio: could not re-pin "' + sessionId + '": ' + describeError(error))
     }
   }
   return restored
@@ -1156,7 +1156,7 @@ async function removeProjectionCacheRow(ctx, sessionId) {
     await rm(projectionCachePath(sessionId), { force: true })
     return true
   } catch (error) {
-    ctx.logger.warn('move-to-workspace: projection cache row for "' + sessionId + '" was not removed: ' + describeError(error))
+    ctx.logger.warn('workspace-studio: projection cache row for "' + sessionId + '" was not removed: ' + describeError(error))
     return false
   }
 }

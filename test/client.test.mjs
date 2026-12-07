@@ -105,11 +105,11 @@ function textOf(node) {
 
 test('registers the structured session actions, icons, and dialog overlays', () => {
   const { registrations, menuContributions } = loadClient()
-  const move = menuContributions.find((entry) => entry.id === 'move-to-workspace.move')
+  const move = menuContributions.find((entry) => entry.id === 'workspace-studio.move')
   assert.ok(move, 'move contribution exists')
   assert.equal(move.target, 'session')
   assert.equal(move.order, 350)
-  const remove = menuContributions.find((entry) => entry.id === 'move-to-workspace.delete')
+  const remove = menuContributions.find((entry) => entry.id === 'workspace-studio.delete')
   assert.ok(remove, 'delete contribution exists')
   assert.equal(remove.target, 'session')
   assert.equal(remove.order, 700)
@@ -119,13 +119,13 @@ test('registers the structured session actions, icons, and dialog overlays', () 
   assert.equal(deleteAction.afterContent, true, 'Delete sorts into the footer after Archive')
 
   const icons = registrations.filter((entry) => entry.spec.name === 'contextMenu.icon').map((entry) => entry.spec.key)
-  assert.deepEqual(icons.sort(), ['move-to-workspace.delete', 'move-to-workspace.move', 'move-to-workspace.organize'])
+  assert.deepEqual(icons.sort(), ['workspace-studio.delete', 'workspace-studio.move', 'workspace-studio.organize'])
 
-  const organize = menuContributions.find((entry) => entry.id === 'move-to-workspace.organize')
+  const organize = menuContributions.find((entry) => entry.id === 'workspace-studio.organize')
   assert.ok(organize, 'organize contribution exists')
   assert.equal(organize.target, 'workspace')
   assert.equal(organize.order, 150)
-  const organizeAll = menuContributions.find((entry) => entry.id === 'move-to-workspace.organize-all')
+  const organizeAll = menuContributions.find((entry) => entry.id === 'workspace-studio.organize-all')
   assert.ok(organizeAll, 'global organize contribution exists for ungrouped conversations')
   assert.equal(organizeAll.target, 'session')
   assert.equal(organizeAll.order, 40)
@@ -134,10 +134,10 @@ test('registers the structured session actions, icons, and dialog overlays', () 
     ...WORKSPACES,
     items: WORKSPACES.items.map((workspace) => workspace.workspaceId === 'w1' ? { ...workspace, sessionIds: ['s1'] } : workspace),
   })
-  const groupedOrganize = grouped.menuContributions.find((entry) => entry.id === 'move-to-workspace.organize-all')
+  const groupedOrganize = grouped.menuContributions.find((entry) => entry.id === 'workspace-studio.organize-all')
   assert.equal(groupedOrganize.resolve({ sessionId: 's1', displayTitle: 'Row' }).length, 0, 'a grouped conversation has no global organize entry')
 
-  for (const id of ['move-to-workspace.dialog', 'move-to-workspace.organize', 'move-to-workspace.delete']) {
+  for (const id of ['workspace-studio.dialog', 'workspace-studio.organize', 'workspace-studio.delete']) {
     const overlay = registrations.find((entry) => entry.spec.id === id)
     assert.ok(overlay, 'overlay ' + id + ' exists')
     assert.equal(overlay.spec.name, 'shell.overlay')
@@ -145,7 +145,7 @@ test('registers the structured session actions, icons, and dialog overlays', () 
 
   assert.equal(registrations.filter((entry) => entry.spec.id === 'rename').length, 0, 'the native Rename row is no longer shadowed')
   assert.equal(registrations.filter((entry) => entry.spec.id === 'delete-conversation').length, 0, 'no legacy delete row')
-  assert.equal(registrations.filter((entry) => entry.spec.id === 'move-to-workspace').length, 0, 'no legacy move row')
+  assert.equal(registrations.filter((entry) => entry.spec.id === 'workspace-studio').length, 0, 'no legacy move row')
   assert.equal(
     registrations.filter((entry) => entry.spec.name === 'sidebar.workspaces.session.menu.item').length,
     0,
@@ -155,19 +155,19 @@ test('registers the structured session actions, icons, and dialog overlays', () 
 
 test('the move action is offered for ordinary rows and withdrawn for archived rows', () => {
   const { menuContributions } = loadClient()
-  const move = menuContributions.find((entry) => entry.id === 'move-to-workspace.move')
+  const move = menuContributions.find((entry) => entry.id === 'workspace-studio.move')
   assert.equal(move.resolve({ sessionId: 's1', displayTitle: 'Row' }).length, 1)
   const archived = loadClient({ ...WORKSPACES, archivedSessionIds: ['s1'] })
-  const archivedMove = archived.menuContributions.find((entry) => entry.id === 'move-to-workspace.move')
+  const archivedMove = archived.menuContributions.find((entry) => entry.id === 'workspace-studio.move')
   assert.equal(archivedMove.resolve({ sessionId: 's1', displayTitle: 'Row' }).length, 0)
 })
 
 test('the organize action opens a preview scoped to its workspace', () => {
   const { registrations, menuContributions } = loadClient()
-  const organize = menuContributions.find((entry) => entry.id === 'move-to-workspace.organize')
+  const organize = menuContributions.find((entry) => entry.id === 'workspace-studio.organize')
   const action = organize.resolve({ workspaceId: 'w1', path: '/tmp/target', displayTitle: 'Target' })[0]
   action.run()
-  const overlay = registrations.find((entry) => entry.spec.id === 'move-to-workspace.organize').component
+  const overlay = registrations.find((entry) => entry.spec.id === 'workspace-studio.organize').component
   const tree = called(overlay(slotProps()))
   const text = textOf(tree)
   assert.ok(text.includes('organize.title'), 'dialog title is rendered')
@@ -177,10 +177,10 @@ test('the organize action opens a preview scoped to its workspace', () => {
 
 test('the delete action asks for confirmation before removing anything', () => {
   const { registrations, menuContributions } = loadClient()
-  const remove = menuContributions.find((entry) => entry.id === 'move-to-workspace.delete')
+  const remove = menuContributions.find((entry) => entry.id === 'workspace-studio.delete')
   const action = remove.resolve({ sessionId: 's1', displayTitle: 'Delete me' })[0]
   action.run()
-  const overlay = registrations.find((entry) => entry.spec.id === 'move-to-workspace.delete').component
+  const overlay = registrations.find((entry) => entry.spec.id === 'workspace-studio.delete').component
   const tree = called(overlay(slotProps()))
   const text = textOf(tree)
   assert.ok(text.includes('delete.title'), 'confirmation title is rendered')
@@ -192,10 +192,10 @@ test('the delete action asks for confirmation before removing anything', () => {
 
 test('the move action opens a dialog that can register a new workspace', () => {
   const { registrations, menuContributions } = loadClient()
-  const move = menuContributions.find((entry) => entry.id === 'move-to-workspace.move')
+  const move = menuContributions.find((entry) => entry.id === 'workspace-studio.move')
   const action = move.resolve({ sessionId: 's1', displayTitle: 'Row' })[0]
   action.run()
-  const overlay = registrations.find((entry) => entry.spec.id === 'move-to-workspace.dialog').component
+  const overlay = registrations.find((entry) => entry.spec.id === 'workspace-studio.dialog').component
   const tree = called(overlay(slotProps()))
   const text = textOf(tree)
   assert.ok(text.includes('dialog.create'), 'create-workspace row is rendered')

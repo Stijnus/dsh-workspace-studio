@@ -2,5 +2,7 @@
 # Rows inserted here become Loader entries once the profile lists this package
 # in package.json -> dsh.profile.bundles (the Plugins page does both steps).
 - insert:
-    - id: move-to-workspace
-      name: dsh-move-to-workspace
+    - id: workspace-studio-moves
+      name: dsh-workspace-studio
+    - id: workspace-studio-sections
+      name: dsh-workspace-studio/sections

@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.3.0 — 2026-12-07
+
+### Changed
+
+- **Merged the private `dsh-sidebar-sections` plugin into this package** and
+  renamed it to `dsh-workspace-studio`. The GitHub repository was renamed in
+  place, so its stars, issues and history are preserved.
+- One bundle now carries two Host rows: conversation moves, organize and delete
+  in `index.js`; workspace sections, the branch rail and the AI organizer in
+  `sections.js`. The browser half registers both surfaces under one client
+  module, and a failure in the DOM-level section layer cannot take down
+  move/delete.
+- All endpoints moved under `/api/workspace-studio/`. The section and organizer
+  write routes now require the owner session instead of being anonymous.
+- Profile data moved to `plugin-data/dsh-workspace-studio/`; the first run
+  copies `sections.json`, `branches.json`, `organizer.json` and
+  `organizer-log.json` from `plugin-data/dsh-sidebar-sections/`.
+- The package's default section plan is empty; an existing plan migrates.
+
+### Added
+
+- Collapsible workspace sections with drag reordering, auto-placement rules,
+  icons and colours, running-session counts, and a branch rail for forked
+  conversations.
+- An AI organizer with scheduled passes, a reviewable change log and per-pass
+  undo.
+- Owner-guarded section, organizer and attach/branch routes.
+
+### Fixed
+
+- The fork branch-count chip sits at the start of the row and remains clickable
+  when another sidebar plugin paints an overlay over the hover-actions zone.
+
 ## 0.2.0 — 2026-12-05
 
 ### Changed
@@ -218,7 +251,7 @@ the npm tarball for this version carries a SLSA
   failure codes, including a running-work refusal that names what to stop.
 - English and Chinese labels, plugin icon, and a format-1 market index.
 
-[Unreleased]: https://github.com/Stijnus/dsh-move-to-workspace/compare/v0.1.2...HEAD
-[0.1.2]: https://github.com/Stijnus/dsh-move-to-workspace/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/Stijnus/dsh-move-to-workspace/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/Stijnus/dsh-move-to-workspace/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Stijnus/dsh-workspace-studio/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Stijnus/dsh-workspace-studio/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/Stijnus/dsh-workspace-studio/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Stijnus/dsh-workspace-studio/releases/tag/v0.1.0

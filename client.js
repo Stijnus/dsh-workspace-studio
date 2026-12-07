@@ -1,33 +1,32 @@
 /**
- * Browser half of move-to-workspace.
+ * Browser half of dsh-workspace-studio.
  *
- * One Session row action in the sidebar's "..." menu opens a picker of the
- * other Workspaces and posts the chosen target to the Host. The Host copies
- * the transcript into a new conversation bound to that Workspace and archives
- * the original; the Client then opens the moved conversation.
- *
- * The dialog writes its own markup and styles from Harness theme tokens so it
- * does not depend on shipped Client packages that can change between builds.
+ * One client module carries both surfaces: the conversation moves dialogs and
+ * the sidebar workspace sections. They are built as two independent installers
+ * so a failure in the DOM-level section layer cannot take down the move/delete
+ * actions, and vice versa.
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-move-to-workspace',
+  id: 'dsh-workspace-studio',
   factory(require) {
+    const createMoves = (require) => {
+
     const React = require('react')
     const h = React.createElement
 
-    const NS = 'move-to-workspace'
-    const ENDPOINT = '/move-to-workspace'
-    const ORGANIZE_ENDPOINT = '/organize'
-    const DELETE_ENDPOINT = '/delete-session'
+    const NS = 'workspace-studio'
+    const ENDPOINT = '/api/workspace-studio/move'
+    const ORGANIZE_ENDPOINT = '/api/workspace-studio/organize'
+    const DELETE_ENDPOINT = '/api/workspace-studio/delete-session'
     const OVERLAY_SLOT = 'shell.overlay'
     const MOVE_ORDER = 350
     const DELETE_ORDER = 700
     const ORGANIZE_ORDER = 150
     const ORGANIZE_ALL_ORDER = 40
-    const MOVE_ICON = 'move-to-workspace.move'
-    const DELETE_ICON = 'move-to-workspace.delete'
-    const ORGANIZE_ICON = 'move-to-workspace.organize'
+    const MOVE_ICON = 'workspace-studio.move'
+    const DELETE_ICON = 'workspace-studio.delete'
+    const ORGANIZE_ICON = 'workspace-studio.organize'
 
     /** Quiet, user-initiated suite star link. */
     const STAR_SUITE_URL = 'https://github.com/Stijnus?tab=repositories&q=dsh'
@@ -604,15 +603,15 @@ window.__ModuleLoader__.load({
             ref: cardRef,
             role: 'dialog',
             'aria-modal': 'true',
-            'aria-labelledby': 'move-to-workspace-title',
-            'aria-describedby': 'move-to-workspace-description',
+            'aria-labelledby': 'workspace-studio-title',
+            'aria-describedby': 'workspace-studio-description',
             style: CARD_STYLE,
             onKeyDown: trapTab,
           },
-          h('h2', { id: 'move-to-workspace-title', style: TITLE_STYLE }, t('dialog.title')),
+          h('h2', { id: 'workspace-studio-title', style: TITLE_STYLE }, t('dialog.title')),
           h(
             'p',
-            { id: 'move-to-workspace-description', style: DESCRIPTION_STYLE },
+            { id: 'workspace-studio-description', style: DESCRIPTION_STYLE },
             t('dialog.description').replace('{title}', titleText),
           ),
           h(
@@ -632,7 +631,7 @@ window.__ModuleLoader__.load({
                     },
                     h('input', {
                       type: 'radio',
-                      name: 'move-to-workspace-target',
+                      name: 'workspace-studio-target',
                       value: workspace.workspaceId,
                       checked: selected === workspace.workspaceId,
                       disabled: busy || creating,
@@ -1482,7 +1481,7 @@ window.__ModuleLoader__.load({
         // for the folder-level Organize entry point.
         if (ctx.contextMenus !== undefined) {
           ctx.effect(() => ctx.contextMenus.register({
-            id: 'move-to-workspace.move',
+            id: 'workspace-studio.move',
             target: 'session',
             order: MOVE_ORDER,
             observe: () => workspaceList === undefined ? [ctx.locale] : [ctx.locale, workspaceList],
@@ -1492,10 +1491,10 @@ window.__ModuleLoader__.load({
               icon: { key: MOVE_ICON },
               run: () => openMoveDialog(target.sessionId, target.displayTitle),
             }],
-          }), 'move-to-workspace: move menu')
+          }), 'workspace-studio: move menu')
 
           ctx.effect(() => ctx.contextMenus.register({
-            id: 'move-to-workspace.delete',
+            id: 'workspace-studio.delete',
             target: 'session',
             order: DELETE_ORDER,
             observe: () => [ctx.locale],
@@ -1508,10 +1507,10 @@ window.__ModuleLoader__.load({
               afterContent: true,
               run: () => openDeleteDialog(target.sessionId, target.displayTitle),
             }],
-          }), 'move-to-workspace: delete menu')
+          }), 'workspace-studio: delete menu')
 
           ctx.effect(() => ctx.contextMenus.register({
-            id: 'move-to-workspace.organize',
+            id: 'workspace-studio.organize',
             target: 'workspace',
             order: ORGANIZE_ORDER,
             observe: () => workspaceList === undefined ? [ctx.locale] : [ctx.locale, workspaceList],
@@ -1521,10 +1520,10 @@ window.__ModuleLoader__.load({
               icon: { key: ORGANIZE_ICON },
               run: () => openOrganizeDialog({ workspaceId: String(target.workspaceId), title: target.displayTitle }),
             }],
-          }), 'move-to-workspace: organize menu')
+          }), 'workspace-studio: organize menu')
 
           ctx.effect(() => ctx.contextMenus.register({
-            id: 'move-to-workspace.organize-all',
+            id: 'workspace-studio.organize-all',
             target: 'session',
             order: ORGANIZE_ALL_ORDER,
             observe: () => workspaceList === undefined ? [ctx.locale] : [ctx.locale, workspaceList],
@@ -1534,14 +1533,14 @@ window.__ModuleLoader__.load({
               icon: { key: ORGANIZE_ICON },
               run: () => openOrganizeDialog(),
             }],
-          }), 'move-to-workspace: organize all menu')
+          }), 'workspace-studio: organize all menu')
         }
 
         ctx.slots.inject(OVERLAY_SLOT, () =>
           ctx.slots.register(
             {
               name: OVERLAY_SLOT,
-              id: 'move-to-workspace.dialog',
+              id: 'workspace-studio.dialog',
               locale: NS,
             },
             (slotProps) => h(MoveDialogEntry, { ...slotProps, onMoved, pickDirectory, createWorkspace }),
@@ -1552,7 +1551,7 @@ window.__ModuleLoader__.load({
           ctx.slots.register(
             {
               name: OVERLAY_SLOT,
-              id: 'move-to-workspace.organize',
+              id: 'workspace-studio.organize',
               locale: NS,
             },
             OrganizeDialogEntry,
@@ -1563,12 +1562,3468 @@ window.__ModuleLoader__.load({
           ctx.slots.register(
             {
               name: OVERLAY_SLOT,
-              id: 'move-to-workspace.delete',
+              id: 'workspace-studio.delete',
               locale: NS,
             },
             DeleteDialogEntry,
           ),
         )
+      },
+    }
+    }
+
+    const createSections = () => {
+
+
+		/**
+		 * Browser half of workspace-studio.
+		 *
+		 * The native Workspaces region has no concept of named groups, so this
+		 * plugin arranges the existing workspace rows into sections and keeps
+		 * them arranged while React re-renders (session status, expansion,
+		 * search). It never clones or replaces a workspace row: rows stay the
+		 * host's own nodes, so opening, renaming and dragging still work.
+		 *
+		 * The section plan is owned by the host (profile plugin-data) and is
+		 * edited through the dialog opened from the pencil button in the
+		 * Workspaces header.
+		 */
+
+		const ENDPOINT = "/api/workspace-studio/sections";
+		const HEADER_ATTR = "data-dsh-sections-header";
+		const STYLE_ID = "workspace-studio-styles";
+		const COLLAPSE_KEY = "dsh.sidebar-sections.collapsed.v1";
+		const CACHE_KEY = "dsh.sidebar-sections.plan.v1";
+		const BRANCH_KEY = "dsh.sidebar-sections.branches.v1";
+		const BRANCH_PARENT_KEY = "dsh.sidebar-sections.branch-parents.v1";
+		const FORK_HOOK = Symbol("workspace-studio.fork-hook");
+		const FORK_DESIGN = "B";
+		const FORK_COLLAPSE_KEY = "dsh.sidebar-sections.forks-collapsed.v1";
+		const FORK_ICON =
+			'<svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="M6 3.1v1.9c0 1.5-1.5 2.2-3 2.6M6 5c0 1.5 1.5 2.2 3 2.6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/><circle cx="6" cy="1.9" r="1.25" fill="currentColor"/><circle cx="3" cy="9.1" r="1.25" fill="currentColor"/><circle cx="9" cy="9.1" r="1.25" fill="currentColor"/></svg>';
+		const BRANCH_ENDPOINT = "/api/workspace-studio/branch";
+		const ATTACH_ENDPOINT = "/api/workspace-studio/attach";
+		const ORGANIZER_ENDPOINT = "/api/workspace-studio/organizer";
+		const ORGANIZER_RUN_ENDPOINT = "/api/workspace-studio/organizer/run";
+		const ORGANIZER_UNDO_ENDPOINT = "/api/workspace-studio/organizer/undo";
+		const ORGANIZER_INTERVALS = [60, 180, 360, 720, 1440];
+		const PLAN_SYNC_MS = 8000;
+		const ORGANIZER_REFRESH_MS = 6000;
+		const APPLY_DELAY = 150;
+		const FALLBACK_INTERVAL = 2000;
+		const RETRY_DELAY = 8000;
+
+		const CSS = `
+[${HEADER_ATTR}]{box-sizing:border-box;display:flex;align-items:center;gap:6px;height:28px;margin:6px 0 2px;padding:0 9px;border-radius:6px;font-family:inherit;font-size:11px;font-weight:600;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#8b8f98);cursor:pointer;user-select:none;outline:none}
+[${HEADER_ATTR}]:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.10));color:var(--dsw-alias-label-secondary,#b9bec6)}
+[${HEADER_ATTR}]:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+[${HEADER_ATTR}] .dsh-sections-caret{flex:none;width:10px;opacity:.7;transition:transform .12s ease}
+[${HEADER_ATTR}][data-open="false"] .dsh-sections-caret{transform:rotate(-90deg)}
+[${HEADER_ATTR}] .dsh-sections-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+[${HEADER_ATTR}] .dsh-sections-count{margin-left:auto;font-weight:500;letter-spacing:0;opacity:.55}
+[${HEADER_ATTR}] .dsh-sections-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--dsh-section-color,#7f9cff)}
+[${HEADER_ATTR}] .dsh-sections-icon{flex:none;font-size:12px;line-height:1;letter-spacing:0;text-transform:none}
+[${HEADER_ATTR}] .dsh-sections-running{flex:none;font-size:10px;font-weight:600;letter-spacing:0;color:#71d19a;white-space:nowrap}
+[${HEADER_ATTR}] .dsh-sections-branches{flex:none;font-size:10px;font-weight:600;letter-spacing:0;color:#c9a7ff;white-space:nowrap}
+[${HEADER_ATTR}] .dsh-sections-dot[hidden],[${HEADER_ATTR}] .dsh-sections-icon[hidden],[${HEADER_ATTR}] .dsh-sections-running[hidden],[${HEADER_ATTR}] .dsh-sections-branches[hidden]{display:none}
+[data-dsh-fork-item]{position:relative;box-sizing:border-box}
+[data-dsh-fork-child] .dsh-branch-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;width:17px;height:15px;margin-left:6px;border-radius:4px;background:rgba(124,92,255,.10);color:#7a63c8;pointer-events:none;user-select:none}
+[data-dsh-fork-child] .dsh-branch-badge svg{display:block;width:11px;height:11px}
+.dsh-fork-chip{display:inline-flex;align-items:center;gap:2px;flex:none;height:16px;margin-right:6px;padding:0 4px;border:0;border-radius:5px;background:rgba(124,92,255,.10);color:#6f57c4;font:600 10px/16px inherit;letter-spacing:.01em;cursor:pointer;outline:none;position:relative;z-index:5}
+.dsh-fork-chip:hover{background:rgba(124,92,255,.18)}
+.dsh-fork-chip:focus-visible{outline:2px solid #7c5cff;outline-offset:-1px}
+.dsh-fork-chip .dsh-fork-caret{font-size:8px;line-height:1;opacity:.6;transition:transform .12s ease}
+.dsh-fork-chip[aria-expanded="false"] .dsh-fork-caret{transform:rotate(-90deg)}
+.dsh-fork-chip .dsh-fork-glyph{display:inline-flex;align-items:center;line-height:1;opacity:.85}
+.dsh-fork-chip .dsh-fork-glyph svg{display:block;width:11px;height:11px}
+/* A — Guide: indented rows with an L-shaped connector and a disclosure count. */
+[data-dsh-fork-design="A"] [data-dsh-fork-child]{margin-left:12px;width:calc(100% - 12px)}
+[data-dsh-fork-design="A"] [data-dsh-fork-child]::before{content:"";position:absolute;left:-7px;top:-17px;width:6px;height:calc(50% + 17px);border-left:1px solid #d8dce3;border-bottom:1px solid #d8dce3;border-bottom-left-radius:5px;pointer-events:none}
+[data-dsh-fork-design="A"] .dsh-fork-chip .dsh-fork-glyph{display:none}
+/* B — Rail: one continuous violet rail with a node per child. */
+[data-dsh-fork-design="B"] [data-dsh-fork-child]{margin-left:14px;width:calc(100% - 14px)}
+[data-dsh-fork-design="B"] [data-dsh-fork-child]::before{content:"";position:absolute;left:-9px;top:0;bottom:0;border-left:1px solid rgba(124,92,255,.38);pointer-events:none}
+[data-dsh-fork-design="B"] [data-dsh-fork-child][data-dsh-fork-first]::before{top:50%}
+[data-dsh-fork-design="B"] [data-dsh-fork-child][data-dsh-fork-last]::before{bottom:50%}
+[data-dsh-fork-design="B"] [data-dsh-fork-child]::after{content:"";position:absolute;left:-11.5px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:rgba(124,92,255,.62);pointer-events:none}
+[data-dsh-fork-design="B"] [data-dsh-fork-child] .dsh-branch-badge{display:none}
+[data-dsh-fork-design="B"] .dsh-fork-chip .dsh-fork-caret{display:none}
+[data-dsh-fork-design="B"] .dsh-fork-chip:hover .dsh-fork-caret,[data-dsh-fork-design="B"] .dsh-fork-chip:focus-visible .dsh-fork-caret{display:inline}
+/* C — Inset: children share a soft rounded panel under the parent. */
+[data-dsh-fork-design="C"] [data-dsh-fork-child]{margin-left:6px;width:calc(100% - 6px);padding:1px 0;background:rgba(124,92,255,.05);border-left:2px solid rgba(124,92,255,.24)}
+[data-dsh-fork-design="C"] [data-dsh-fork-child][data-dsh-fork-first]{border-top-left-radius:8px;border-top-right-radius:8px;padding-top:3px}
+[data-dsh-fork-design="C"] [data-dsh-fork-child][data-dsh-fork-last]{border-bottom-left-radius:8px;border-bottom-right-radius:8px;padding-bottom:3px}
+[data-dsh-fork-design="C"] [data-dsh-fork-child] .dsh-branch-badge{display:none}
+[data-dsh-fork-design="C"] .dsh-fork-chip{background:transparent;padding-left:2px}
+/* D — Compact: tight indent, dot markers, a stronger count chip. */
+[data-dsh-fork-design="D"] [data-dsh-fork-child]{margin-left:10px;width:calc(100% - 10px)}
+[data-dsh-fork-design="D"] [data-dsh-fork-child]::before{content:"";position:absolute;left:-5px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#c2bae0;pointer-events:none}
+[data-dsh-fork-design="D"] [data-dsh-fork-child] .dsh-branch-badge{display:none}
+[data-dsh-fork-design="D"] [data-row-key^="session:"][aria-selected="true"]{box-shadow:inset 2px 0 0 #7c5cff}
+[data-dsh-fork-design="D"] .dsh-fork-chip{background:rgba(124,92,255,.14)}
+[${HEADER_ATTR}] .dsh-sections-menu{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;margin-left:2px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);font:inherit;font-size:13px;line-height:1;cursor:pointer;opacity:0;outline:none;transition:opacity .1s ease,background .1s ease}
+[${HEADER_ATTR}]:hover .dsh-sections-menu,[${HEADER_ATTR}]:focus-within .dsh-sections-menu,[${HEADER_ATTR}][data-menu-open="true"] .dsh-sections-menu{opacity:1}
+[${HEADER_ATTR}] .dsh-sections-menu:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.16));color:var(--dsw-alias-label-primary,#e6e8eb)}
+[${HEADER_ATTR}] .dsh-sections-menu:focus-visible{opacity:1;outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+@media (hover:none){[${HEADER_ATTR}] .dsh-sections-menu{opacity:1}}
+.dsh-sections-rename{flex:1;min-width:0;height:22px;padding:0 6px;border:1px solid var(--dsw-alias-state-business-primary,#4d6bfe);border-radius:4px;background:var(--dsw-alias-bg-layer-2,#202327);color:var(--dsw-alias-label-primary,#e6e8eb);font:600 11px/1 inherit;letter-spacing:.08em;text-transform:uppercase;outline:none}
+.dsh-sections-popover{position:fixed;z-index:2147483000;min-width:196px;max-width:280px;padding:4px;border:1px solid var(--dsw-alias-border-l2,#363a40);border-radius:8px;background:var(--dsw-alias-bg-layer-2,#202327);box-shadow:0 16px 48px rgba(0,0,0,.45);font:inherit}
+.dsh-sections-popover button{display:flex;align-items:center;width:100%;min-height:28px;padding:5px 9px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-primary,#e6e8eb);font:inherit;font-size:12px;line-height:16px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-sections-popover button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14))}
+.dsh-sections-popover button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.dsh-sections-popover button:disabled{opacity:.4;cursor:default}
+.dsh-sections-popover button.dsh-danger{color:#ff8a8a}
+.dsh-sections-popover button.dsh-danger:hover:not(:disabled){background:rgba(255,107,107,.12)}
+.dsh-sections-popover hr{margin:4px 6px;border:0;border-top:1px solid var(--dsw-alias-border-l2,#30343a)}
+.dsh-sec-edit{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);cursor:pointer;outline:none}
+.dsh-sec-edit[hidden]{display:none}
+/* The host reserves exactly 60px (two 28px buttons) for the Workspaces actions
+   and clips the overflow. While the pencil is shown it is a third action, so
+   widen the strip for this header only; with the pencil hidden the host's two
+   buttons fit again. The host's search-expanded collapse (the *Hidden class)
+   still wins. */
+[data-sidebar-workspace-header] [class*="headerActions"]:has(> .dsh-sec-edit:not([hidden])):not([class*="headerActionsHidden"]){max-width:92px !important}
+.dsh-sec-edit:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-edit:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.dsh-sec-edit svg{width:16px;height:16px;display:block}
+.dsh-sec-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.5)}
+.dsh-sec-dialog{display:flex;flex-direction:column;width:min(720px,100%);max-height:min(84vh,880px);overflow:hidden;border:1px solid var(--dsw-alias-border-l2,#363a40);border-radius:12px;background:var(--dsw-alias-bg-layer-2,#202327);color:var(--dsw-alias-label-primary,#e6e8eb);box-shadow:0 24px 80px rgba(0,0,0,.5);font:inherit}
+.dsh-sec-head{position:relative;padding:18px 52px 14px 20px;border-bottom:1px solid var(--dsw-alias-border-l2,#2c3036)}
+.dsh-sec-head h2{margin:0;font-size:16px;font-weight:600;line-height:22px}
+.dsh-sec-head p{margin:4px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8b8f98)}
+.dsh-sec-close{position:absolute;top:12px;right:12px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);font-size:18px;line-height:1;cursor:pointer}
+.dsh-sec-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-body{flex:1;min-height:80px;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.dsh-sec-card{border:1px solid var(--dsw-alias-border-l2,#30343a);border-radius:10px;background:var(--dsw-alias-bg-layer-1,#191b1f);padding:8px 10px 10px}
+.dsh-sec-card-head{display:flex;align-items:center;gap:6px}
+.dsh-sec-name{flex:1;min-width:0;height:30px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2,#30343a);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#202327);color:var(--dsw-alias-label-primary,#e6e8eb);font:600 13px/1 inherit;outline:none}
+.dsh-sec-name:hover{border-color:var(--dsw-alias-border-l2,#363a40)}
+.dsh-sec-name:focus{border-color:var(--dsw-alias-state-business-primary,#4d6bfe);background:var(--dsw-alias-bg-layer-2,#202327)}
+.dsh-sec-static{border-color:transparent;background:transparent;pointer-events:none}
+.dsh-sec-appearance{display:flex;align-items:center;gap:4px;flex:none}
+.dsh-sec-icon-input,.dsh-sec-color-input{height:28px;border:1px solid var(--dsw-alias-border-l2,#363a40);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#202327);color:var(--dsw-alias-label-primary,#e6e8eb);font:inherit;font-size:12px;outline:none}
+.dsh-sec-icon-input{width:42px;text-align:center;padding:0 3px}
+.dsh-sec-color-input{width:78px;padding:0 6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+.dsh-sec-icon-input:focus,.dsh-sec-color-input:focus{border-color:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-swatch{flex:none;width:10px;height:10px;border-radius:50%;border:1px solid var(--dsw-alias-border-l2,#4a4f57);background:transparent}
+.dsh-sec-grip{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:30px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);cursor:grab;outline:none}
+.dsh-sec-grip:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-grip:active{cursor:grabbing}
+.dsh-sec-grip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.dsh-sec-grip svg{width:10px;height:16px;display:block}
+.dsh-sec-card.dsh-sec-dragging{opacity:.55}
+.dsh-sec-card.dsh-sec-drop-before{box-shadow:0 -2px 0 0 var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-card.dsh-sec-drop-after{box-shadow:0 2px 0 0 var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-card.dsh-sec-drop-into{border-color:var(--dsw-alias-state-business-primary,#4d6bfe);box-shadow:inset 0 0 0 1px var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-row-grip{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);cursor:grab;outline:none}
+.dsh-sec-row-grip:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-row-grip:active{cursor:grabbing}
+.dsh-sec-row-grip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.dsh-sec-row-grip svg{width:8px;height:14px;display:block}
+.dsh-sec-row.dsh-sec-row-dragging{opacity:.5}
+.dsh-sec-row.dsh-sec-row-drop-before{box-shadow:inset 0 2px 0 0 var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-row.dsh-sec-row-drop-after{box-shadow:inset 0 -2px 0 0 var(--dsw-alias-state-business-primary,#4d6bfe)}
+[class*="groupSection"]{display:flex;flex-direction:column}
+[class*="groupSection"] > [data-row-key^="session:"][aria-selected="true"]:not([data-dsh-branch]){order:1}
+[class*="groupSection"] > [role="group"]{order:2}
+[class*="groupSection"] > [data-row-key^="session:"]{order:2}
+[class*="groupSection"] > [data-row-key^="overflow:"]{order:3}
+[data-row-key^="workspace:"].dsh-sidebar-dragging{opacity:.5}
+[data-row-key^="workspace:"].dsh-sidebar-drop-before{box-shadow:inset 0 2px 0 0 var(--dsw-alias-state-business-primary,#4d6bfe)}
+[data-row-key^="workspace:"].dsh-sidebar-drop-after{box-shadow:inset 0 -2px 0 0 var(--dsw-alias-state-business-primary,#4d6bfe)}
+[${HEADER_ATTR}].dsh-sidebar-drop-target{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#e6e8eb);box-shadow:inset 0 0 0 1px var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-tools{display:flex;gap:2px;flex:none}
+.dsh-sec-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);font:inherit;font-size:12px;line-height:1;cursor:pointer}
+.dsh-sec-icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-icon:disabled{opacity:.3;cursor:default}
+.dsh-sec-icon.dsh-danger:hover{color:#ff6b6b}
+.dsh-sec-members{display:flex;flex-direction:column;gap:1px;margin-top:6px}
+.dsh-sec-row{display:flex;align-items:center;gap:6px;min-height:32px;padding:2px 3px;border-radius:6px}
+.dsh-sec-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
+.dsh-sec-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px}
+.dsh-sec-meta{margin-left:6px;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b8f98)}
+.dsh-sec-select{flex:none;height:26px;max-width:150px;padding:0 5px;border:1px solid var(--dsw-alias-border-l2,#363a40);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#202327);color:var(--dsw-alias-label-primary,#e6e8eb);font:inherit;font-size:12px;outline:none}
+.dsh-sec-select:focus{border-color:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-rules{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.dsh-sec-rule{display:flex;align-items:center;gap:6px;min-height:30px}
+.dsh-sec-pattern{flex:1;min-width:0;height:28px;padding:0 7px;border:1px solid var(--dsw-alias-border-l2,#363a40);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#202327);color:var(--dsw-alias-label-primary,#e6e8eb);font:inherit;font-size:12px;outline:none}
+.dsh-sec-pattern:focus{border-color:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-arrow{flex:none;color:var(--dsw-alias-label-tertiary,#8b8f98);font-size:12px}
+.dsh-sec-preview{display:flex;flex-direction:column;gap:2px;margin-top:10px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l2,#2c3036)}
+.dsh-sec-preview-row{display:flex;align-items:center;gap:8px;min-height:24px;padding:1px 2px;font-size:12px}
+.dsh-sec-preview-row .dsh-sec-title{flex:1}
+.dsh-sec-preview-target{flex:none;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b8f98)}
+.dsh-sec-preview-target[data-match="true"]{color:var(--dsw-alias-state-business-primary,#7f9cff)}
+.dsh-sec-empty{padding:6px 4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8b8f98)}
+.dsh-sec-add{height:34px;border:1px dashed var(--dsw-alias-border-l2,#3a3e46);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#b9bec6);font:inherit;font-size:12px;cursor:pointer}
+.dsh-sec-add:hover{border-color:var(--dsw-alias-state-business-primary,#4d6bfe);color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-foot{display:flex;align-items:center;gap:8px;padding:14px 20px;border-top:1px solid var(--dsw-alias-border-l2,#2c3036)}
+.dsh-sec-status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8b8f98)}
+.dsh-sec-status[data-error="true"]{color:#ff8a8a}
+.dsh-sec-btn{flex:none;height:32px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2,#363a40);border-radius:7px;background:transparent;color:var(--dsw-alias-label-primary,#e6e8eb);font:inherit;font-size:12px;cursor:pointer}
+.dsh-sec-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
+.dsh-sec-btn[data-primary="true"]{border-color:transparent;background:var(--dsw-alias-state-business-primary,#4d6bfe);color:#fff}
+.dsh-sec-btn[data-primary="true"]:hover{filter:brightness(1.06)}
+.dsh-sec-btn:disabled{opacity:.5;cursor:default}
+.dsh-sec-link{flex:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);font:inherit;font-size:12px;cursor:pointer;padding:0}
+.dsh-sec-link:hover{color:var(--dsw-alias-label-primary,#e6e8eb);text-decoration:underline}
+.dsh-sec-tabs{display:flex;align-items:center;gap:2px;padding:0 20px;border-bottom:1px solid var(--dsw-alias-border-l2,#2c3036);background:var(--dsw-alias-bg-layer-2,#202327)}
+.dsh-sec-tab{position:relative;height:34px;padding:0 9px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f98);font:inherit;font-size:12px;font-weight:600;cursor:pointer;outline:none}
+.dsh-sec-tab:hover{color:var(--dsw-alias-label-secondary,#b9bec6)}
+.dsh-sec-tab[aria-selected="true"]{color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-tab[aria-selected="true"]::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:2px;background:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-tab:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.dsh-sec-btn[hidden],.dsh-sec-link[hidden],.dsh-sec-status[hidden]{display:none}
+.dsh-sec-ai-row{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 0}
+.dsh-sec-ai-row + .dsh-sec-ai-row{border-top:1px solid var(--dsw-alias-border-l2,#2c3036)}
+.dsh-sec-ai-text{flex:1;min-width:0;font-size:12px;line-height:17px;color:var(--dsw-alias-label-tertiary,#8b8f98)}
+.dsh-sec-ai-text strong{display:block;font-size:13px;font-weight:600;line-height:18px;color:var(--dsw-alias-label-primary,#e6e8eb)}
+.dsh-sec-ai-select{flex:none;height:26px;padding:0 5px;border:1px solid var(--dsw-alias-border-l2,#363a40);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#202327);color:var(--dsw-alias-label-primary,#e6e8eb);font:inherit;font-size:12px;outline:none}
+.dsh-sec-ai-select:focus{border-color:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-ai-select:disabled{opacity:.5}
+.dsh-sec-switch{position:relative;flex:none;width:34px;height:20px;padding:0;border:1px solid var(--dsw-alias-border-l2,#4a4f57);border-radius:10px;background:var(--dsw-alias-bg-layer-1,#141619);cursor:pointer;outline:none;transition:background .12s ease,border-color .12s ease}
+.dsh-sec-switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#9aa0a8;transition:transform .12s ease,background .12s ease}
+.dsh-sec-switch[aria-checked="true"]{border-color:transparent;background:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-sec-switch[aria-checked="true"]::after{transform:translateX(14px);background:#fff}
+.dsh-sec-switch:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:2px}
+.dsh-sec-ai-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dsh-sec-ai-status{flex:1;min-width:0;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8b8f98);overflow-wrap:anywhere}
+.dsh-sec-ai-status[data-error="true"]{color:#ff8a8a}
+.dsh-sec-log{display:flex;flex-direction:column;gap:8px}
+.dsh-sec-log-entry{border:1px solid var(--dsw-alias-border-l2,#30343a);border-radius:8px;background:var(--dsw-alias-bg-layer-1,#191b1f);padding:8px 10px}
+.dsh-sec-log-head{display:flex;align-items:baseline;gap:8px}
+.dsh-sec-log-time{flex:none;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8b8f98);white-space:nowrap}
+.dsh-sec-log-title{flex:1;min-width:0;font-size:12px;font-weight:600;line-height:17px;overflow-wrap:anywhere}
+.dsh-sec-log-meta{margin-top:2px;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#8b8f98);overflow-wrap:anywhere}
+.dsh-sec-log-changes{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--dsw-alias-border-l2,#2c3036)}
+.dsh-sec-log-change{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#b9bec6);overflow-wrap:anywhere}
+.dsh-sec-log-change[data-kind="workspace-moved"]{color:#8fb3ff}
+.dsh-sec-log-foot{display:flex;align-items:center;gap:8px;margin-top:6px}
+.dsh-sec-log-foot .dsh-sec-ai-status{padding:0}
+.dsh-sec-badge{flex:none;padding:0 6px;border-radius:999px;background:rgba(127,127,127,.14);color:var(--dsw-alias-label-tertiary,#8b8f98);font-size:10px;font-weight:600;line-height:16px;letter-spacing:.02em;text-transform:uppercase}
+`;
+
+		let currentPlan = null;
+		let collapsed = readCollapsed();
+		let headers = new Map();
+		let boundList = null;
+		let observer = null;
+		let applyTimer = 0;
+		let retryTimer = 0;
+		let applying = false;
+		let styleAdded = false;
+		let disposed = false;
+		let editor = null;
+		let editButton = null;
+		let sidebarDrag = { id: null };
+		let planRevision = 0;
+		let pluginCtx = null;
+		let sectionPopover = null;
+		let lastUndo = null;
+		let planSaveChain = Promise.resolve();
+		let autoPlacing = false;
+		let autoPlaceSignature = "";
+		let runningCounts = new Map();
+		let branchCounts = new Map();
+		let branchIds = readBranchIds();
+		let branchParents = readBranchParents();
+		let branchAnnounced = new Set();
+		let collapsedForks = readForkCollapsed();
+		let attachAttempts = new Set();
+		let attachRejected = new Set();
+		let attaching = false;
+		let attachUnavailable = false;
+		let organizerData = null;
+		let planSyncBusy = false;
+		let serverRevision = null;
+		let pendingPlan = null;
+
+		function readCollapsed() {
+			try {
+				const raw = window.localStorage.getItem(COLLAPSE_KEY);
+				const parsed = raw === null ? null : JSON.parse(raw);
+				return parsed && typeof parsed === "object" ? parsed : {};
+			} catch {
+				return {};
+			}
+		}
+
+		function writeCollapsed(value) {
+			try {
+				window.localStorage.setItem(COLLAPSE_KEY, JSON.stringify(value));
+			} catch {
+				void 0;
+			}
+		}
+
+		function readBranchIds() {
+			try {
+				const parsed = JSON.parse(window.localStorage.getItem(BRANCH_KEY) ?? "[]");
+				return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+			} catch {
+				return new Set();
+			}
+		}
+
+		function writeBranchIds() {
+			try {
+				window.localStorage.setItem(BRANCH_KEY, JSON.stringify([...branchIds]));
+			} catch {
+				void 0;
+			}
+		}
+
+		function readBranchParents() {
+			try {
+				const parsed = JSON.parse(window.localStorage.getItem(BRANCH_PARENT_KEY) ?? "{}");
+				if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+				return Object.fromEntries(
+					Object.entries(parsed).filter(([child, parent]) => typeof child === "string" && typeof parent === "string")
+				);
+			} catch {
+				return {};
+			}
+		}
+
+		function writeBranchParents() {
+			try {
+				window.localStorage.setItem(BRANCH_PARENT_KEY, JSON.stringify(branchParents));
+			} catch {
+				void 0;
+			}
+		}
+
+		function normalizeSections(raw) {
+			if (!raw || typeof raw !== "object" || !Array.isArray(raw.sections)) return null;
+			const out = [];
+			const seen = new Set();
+			const seenWorkspaces = new Set();
+			for (const section of raw.sections) {
+				if (!section || typeof section !== "object") continue;
+				const id = typeof section.id === "string" ? section.id.trim() : "";
+				const name = typeof section.name === "string" ? section.name.trim() : "";
+				if (id === "" || name === "" || seen.has(id) || !Array.isArray(section.ids)) continue;
+				seen.add(id);
+				const ids = [];
+				for (const value of section.ids) {
+					if (typeof value !== "string" || value === "" || seenWorkspaces.has(value)) continue;
+					seenWorkspaces.add(value);
+					ids.push(value);
+				}
+				const icon = typeof section.icon === "string" ? section.icon.trim().slice(0, 8) : "";
+				const color = typeof section.color === "string" && /^#[0-9a-f]{6}$/i.test(section.color.trim())
+					? section.color.trim().toLowerCase()
+					: "";
+				out.push({ id, name, ids, icon, color });
+			}
+			return out;
+		}
+
+		function makePlan(sections, collapsedIds = [], rules = []) {
+			return sections ? { version: 1, sections, collapsed: [...collapsedIds], rules } : null;
+		}
+
+		function normalizePlan(raw, legacy = true) {
+			const sections = normalizeSections(raw);
+			if (!sections) return null;
+			const known = new Set(sections.map((section) => section.id));
+			const ids = [];
+			if (Array.isArray(raw.collapsed)) {
+				for (const value of raw.collapsed) {
+					if (typeof value !== "string" || !known.has(value) || ids.includes(value)) continue;
+					ids.push(value);
+				}
+			} else if (legacy) {
+				const fallback = readCollapsed();
+				for (const section of sections) {
+					if (fallback[section.id] === true) ids.push(section.id);
+				}
+			}
+			const rules = [];
+			const seenRules = new Set();
+			if (Array.isArray(raw.rules)) {
+				for (const item of raw.rules) {
+					if (!item || typeof item !== "object") continue;
+					const id = typeof item.id === "string" ? item.id.trim() : "";
+					const pattern = typeof item.pattern === "string" ? item.pattern.trim() : "";
+					const sectionId = typeof item.sectionId === "string" ? item.sectionId.trim() : "";
+					if (id === "" || seenRules.has(id) || pattern === "" || !known.has(sectionId)) continue;
+					seenRules.add(id);
+					rules.push({ id, pattern, sectionId });
+				}
+			}
+			return { version: 1, sections, collapsed: ids, rules };
+		}
+
+		function setCollapsedFromPlan(plan) {
+			const next = {};
+			for (const id of plan?.collapsed ?? []) next[id] = true;
+			collapsed = next;
+		}
+
+		function applyCollapsedList(ids) {
+			const next = {};
+			for (const id of ids ?? []) next[id] = true;
+			collapsed = next;
+		}
+
+		function collapsedIds() {
+			if (!currentPlan) return [];
+			return currentPlan.sections.map((section) => section.id).filter((id) => collapsed[id] === true);
+		}
+
+		function persistCollapsed() {
+			if (!currentPlan) return Promise.resolve(false);
+			const plan = { version: 1, sections: currentPlan.sections, collapsed: collapsedIds(), rules: currentPlan.rules ?? [] };
+			currentPlan = plan;
+			writeCache(plan);
+			writeCollapsed(collapsed);
+			const revision = ++planRevision;
+			const attempt = planSaveChain.then(() => savePlan(plan));
+			planSaveChain = attempt.catch(() => undefined);
+			return attempt.catch(() => {
+				if (revision === planRevision) notifyMenu(pluginCtx, "Could not save the collapse state", false);
+				return false;
+			});
+		}
+
+		function readCache() {
+			try {
+				const raw = window.localStorage.getItem(CACHE_KEY);
+				if (raw === null) return null;
+				return normalizePlan(JSON.parse(raw));
+			} catch {
+				return null;
+			}
+		}
+
+		function writeCache(plan) {
+			try {
+				if (plan) window.localStorage.setItem(CACHE_KEY, JSON.stringify(plan));
+				else window.localStorage.removeItem(CACHE_KEY);
+			} catch {
+				void 0;
+			}
+		}
+
+		function ensureStyle() {
+			if (styleAdded || document.getElementById(STYLE_ID) !== null) {
+				styleAdded = true;
+				return;
+			}
+			const style = document.createElement("style");
+			style.id = STYLE_ID;
+			style.textContent = CSS;
+			(document.head ?? document.documentElement).appendChild(style);
+			styleAdded = true;
+		}
+
+		function findList() {
+			const row = document.querySelector('[data-row-key^="workspace:"]');
+			if (!row) return null;
+			const group = row.parentElement?.parentElement;
+			const list = group?.parentElement;
+			if (!list || list.children.length === 0) return null;
+			return list;
+		}
+
+		function groupKey(element) {
+			const row = element.querySelector('[data-row-key^="workspace:"]');
+			if (!row) return "";
+			const key = row.getAttribute("data-row-key") ?? "";
+			return key.startsWith("workspace:") ? key.slice("workspace:".length) : "";
+		}
+
+		function activeGroupKey(list) {
+			const active = list.querySelector('[data-row-key^="session:"][aria-selected="true"]');
+			const group = active?.closest('[class*="groupSection"]');
+			const row = group?.querySelector('[data-row-key^="workspace:"]');
+			const key = row?.getAttribute("data-row-key") ?? "";
+			return key.startsWith("workspace:") ? key.slice("workspace:".length) : "";
+		}
+
+		function collect(list) {
+			return Array.from(list.children).filter(
+				(element) => element.nodeType === 1 && !element.hasAttribute(HEADER_ATTR)
+			);
+		}
+
+		function buildPlan(list) {
+			const groups = collect(list);
+			const byId = new Map();
+			for (const group of groups) {
+				const key = groupKey(group);
+				if (key !== "") byId.set(key, group);
+			}
+			const used = new Set();
+			const sections = [];
+			for (const doc of currentPlan?.sections ?? []) {
+				const members = doc.ids.map((id) => byId.get(id)).filter((group) => group !== undefined);
+				if (members.length === 0) continue;
+				for (const group of members) used.add(group);
+				sections.push({ id: doc.id, name: doc.name, icon: doc.icon ?? "", color: doc.color ?? "", groups: members });
+			}
+			const leftovers = groups.filter((group) => !used.has(group));
+			return { sections, leftovers };
+		}
+
+		function announceBranch(childId, parentId) {
+			branchIds.add(childId);
+			branchParents[childId] = parentId;
+			writeBranchIds();
+			writeBranchParents();
+			if (branchAnnounced.has(childId)) return;
+			branchAnnounced.add(childId);
+			schedule(0);
+			try {
+				void fetch(BRANCH_ENDPOINT, {
+					method: "POST",
+					credentials: "same-origin",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ childId, parentId })
+				})
+					.then((response) => {
+						if (!response.ok) branchAnnounced.delete(childId);
+					})
+					.catch(() => branchAnnounced.delete(childId));
+			} catch {
+				branchAnnounced.delete(childId);
+			}
+		}
+
+		function installForkHook(ctx) {
+			const cleanups = [];
+			const ui = ctx?.get?.("uiWorkspace");
+			if (ui && typeof ui.forkSession === "function" && ui[FORK_HOOK] !== true) {
+				const original = ui.forkSession;
+				const wrapped = function (sessionId, onCreated, options) {
+					return original.call(this, sessionId, (childId) => {
+						announceBranch(childId, sessionId);
+						if (typeof onCreated === "function") onCreated(childId);
+					}, options);
+				};
+				ui.forkSession = wrapped;
+				ui[FORK_HOOK] = true;
+				cleanups.push(() => {
+					if (ui.forkSession === wrapped) ui.forkSession = original;
+					delete ui[FORK_HOOK];
+				});
+			}
+			const sessions = ctx?.get?.("sessions");
+			if (sessions && typeof sessions.fork === "function" && sessions[FORK_HOOK] !== true) {
+				try {
+					const original = sessions.fork;
+					const wrapped = function (input) {
+						const parentId = typeof input?.sessionId === "string" ? input.sessionId : "";
+						if (parentId === "") return original.call(this, input);
+						return original.call(this, {
+							...input,
+							onCreated: (childId) => {
+								announceBranch(childId, parentId);
+								if (typeof input.onCreated === "function") input.onCreated(childId);
+							}
+						});
+					};
+					sessions.fork = wrapped;
+					sessions[FORK_HOOK] = true;
+					cleanups.push(() => {
+						if (sessions.fork === wrapped) sessions.fork = original;
+						delete sessions[FORK_HOOK];
+					});
+				} catch {
+					void 0;
+				}
+			}
+			return () => {
+				for (const cleanup of cleanups) cleanup();
+			};
+		}
+
+		function repairUngroupedSessions() {
+			if (attaching || attachUnavailable) return;
+			try {
+				const workspaces = pluginCtx?.get?.("workspaces")?.list?.getSnapshot?.()?.items ?? [];
+				const byId = pluginCtx?.get?.("sessions")?.list?.getSnapshot?.()?.byId ?? {};
+				const member = new Set();
+				for (const workspace of workspaces) {
+					for (const id of workspace.sessionIds ?? []) member.add(id);
+				}
+				const candidates = [];
+				for (const [id, summary] of Object.entries(byId)) {
+					if (member.has(id) || summary?.blank === true || summary?.origin === "subagent") continue;
+					if (attachAttempts.has(id) || attachRejected.has(id)) continue;
+					if (typeof summary?.cwd !== "string" || summary.cwd === "") continue;
+					candidates.push({ id, cwd: summary.cwd });
+					if (candidates.length >= 10) break;
+				}
+				if (candidates.length === 0) return;
+				attaching = true;
+				void Promise.all(candidates.map(async ({ id, cwd }) => {
+					attachAttempts.add(id);
+					try {
+						const response = await fetch(ATTACH_ENDPOINT, {
+							method: "POST",
+							credentials: "same-origin",
+							headers: { "content-type": "application/json" },
+							body: JSON.stringify({ sessionId: id, cwd })
+						});
+						if (response.status === 404) {
+							const body = await response.text();
+							if (body.includes("No workspace matches that path.")) attachRejected.add(id);
+							else attachUnavailable = true;
+						}
+						if (!response.ok) attachAttempts.delete(id);
+					} catch {
+						attachAttempts.delete(id);
+					}
+				})).finally(() => {
+					attaching = false;
+				});
+			} catch {
+				attaching = false;
+			}
+		}
+
+		function collectBranchCounts() {
+			const counts = new Map();
+			try {
+				const workspaces = pluginCtx?.get?.("workspaces")?.list?.getSnapshot?.()?.items ?? [];
+				const byId = pluginCtx?.get?.("sessions")?.list?.getSnapshot?.()?.byId ?? {};
+				const titles = new Map();
+				for (const [id, summary] of Object.entries(byId)) {
+					titles.set(id, (summary?.title ?? summary?.displayTitle ?? "").trim());
+				}
+				const present = new Set(Object.keys(byId));
+				let changed = false;
+				for (const id of [...branchIds]) {
+					if (present.has(id)) continue;
+					branchIds.delete(id);
+					changed = true;
+				}
+				const knownTitles = new Set([...titles.values()].filter(Boolean));
+				for (const [id, title] of titles) {
+					if (branchIds.has(id)) continue;
+					const match = /^(.*) \((\d+)\)$/.exec(title);
+					if (!match) continue;
+					const base = match[1].trim();
+					if (base === "" || !knownTitles.has(base)) continue;
+					branchIds.add(id);
+					changed = true;
+				}
+				let parentsChanged = false;
+				for (const id of [...Object.keys(branchParents)]) {
+					if (present.has(id) && present.has(branchParents[id])) continue;
+					delete branchParents[id];
+					parentsChanged = true;
+				}
+				for (const id of branchIds) {
+					if (!present.has(id) || branchParents[id] !== undefined) continue;
+					const workspace = workspaces.find((item) => (item.sessionIds ?? []).includes(id));
+					if (!workspace) continue;
+					const match = /^(.*) \((\d+)\)$/.exec(titles.get(id) ?? "");
+					if (!match) continue;
+					const base = match[1].trim();
+					const candidates = (workspace.sessionIds ?? []).filter(
+						(candidate) => candidate !== id && titles.get(candidate) === base
+					);
+					if (candidates.length === 0) continue;
+					branchParents[id] = candidates[0];
+					parentsChanged = true;
+				}
+				if (changed) writeBranchIds();
+				if (parentsChanged) writeBranchParents();
+				for (const [childId, parentId] of Object.entries(branchParents)) {
+					if (branchAnnounced.has(childId)) continue;
+					announceBranch(childId, parentId);
+				}
+				for (const workspace of workspaces) {
+					let count = 0;
+					for (const id of workspace.sessionIds ?? []) {
+						if (branchIds.has(id)) count += 1;
+					}
+					if (count > 0) counts.set(workspace.workspaceId, count);
+				}
+			} catch {
+				void 0;
+			}
+			return counts;
+		}
+
+		function collectRunningCounts() {
+			const counts = new Map();
+			try {
+				const items = pluginCtx?.get?.("workspaces")?.list?.getSnapshot?.()?.items ?? [];
+				const byId = pluginCtx?.get?.("sessions")?.list?.getSnapshot?.()?.byId ?? {};
+				for (const workspace of items) {
+					let count = 0;
+					for (const id of workspace.sessionIds ?? []) {
+						if (byId[id]?.running === true) count += 1;
+					}
+					if (count > 0) counts.set(workspace.workspaceId, count);
+				}
+			} catch {
+				void 0;
+			}
+			return counts;
+		}
+
+		function decorateBranchRows(list) {
+			for (const row of list.querySelectorAll('[data-row-key^="session:"]')) {
+				const key = row.getAttribute("data-row-key") ?? "";
+				const id = key.slice("session:".length);
+				const existing = row.querySelector(".dsh-branch-badge");
+				if (!branchIds.has(id)) {
+					if (existing) existing.remove();
+					row.removeAttribute("data-dsh-branch");
+					continue;
+				}
+				row.setAttribute("data-dsh-branch", "true");
+				if (existing) continue;
+				const badge = document.createElement("span");
+				badge.className = "dsh-branch-badge";
+				badge.innerHTML = FORK_ICON;
+				badge.title = "Forked from another conversation";
+				const title = row.querySelector('[class*="title"]');
+				if (title?.parentElement === row) title.after(badge);
+				else row.append(badge);
+			}
+		}
+
+
+		function forkItemOf(row) {
+			const parent = row.parentElement;
+			if (!parent) return row;
+			return parent.childElementCount === 1 ? parent : row;
+		}
+
+		function readForkCollapsed() {
+			try {
+				const parsed = JSON.parse(window.localStorage.getItem(FORK_COLLAPSE_KEY) ?? "[]");
+				return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+			} catch {
+				return new Set();
+			}
+		}
+
+		function writeForkCollapsed() {
+			try {
+				window.localStorage.setItem(FORK_COLLAPSE_KEY, JSON.stringify([...collapsedForks]));
+			} catch {
+				void 0;
+			}
+		}
+
+		function toggleForkCollapse(parentId) {
+			if (collapsedForks.has(parentId)) collapsedForks.delete(parentId);
+			else collapsedForks.add(parentId);
+			writeForkCollapsed();
+			schedule(0);
+		}
+
+		function ensureForkChip(row, parentId, count) {
+			let chip = row.querySelector(".dsh-fork-chip");
+			if (!chip) {
+				chip = document.createElement("button");
+				chip.type = "button";
+				chip.className = "dsh-fork-chip";
+				chip.addEventListener("click", (event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					toggleForkCollapse(parentId);
+				});
+				const title = row.querySelector('[class*="title"]');
+				if (title?.parentElement === row) title.before(chip);
+				else row.prepend(chip);
+			}
+			chip.dataset.forkParent = parentId;
+			chip.innerHTML = '<span class="dsh-fork-caret">▾</span><span class="dsh-fork-glyph">' + FORK_ICON + '</span><span class="dsh-fork-count">' + count + "</span>";
+			chip.title = count === 1 ? "1 fork in this conversation" : count + " forks in this conversation";
+			chip.setAttribute("aria-expanded", collapsedForks.has(parentId) ? "false" : "true");
+			return chip;
+		}
+
+		function nestBranchRows(list) {
+			const rows = new Map();
+			for (const row of list.querySelectorAll('[data-row-key^="session:"]')) {
+				const key = row.getAttribute("data-row-key") ?? "";
+				rows.set(key.slice("session:".length), row);
+			}
+			const info = new Map();
+			const groups = new Map();
+			for (const [id, row] of rows) {
+				const item = forkItemOf(row);
+				const group = item.parentElement;
+				if (!group) continue;
+				info.set(id, { row, item, group });
+				const bucket = groups.get(group) ?? [];
+				bucket.push(id);
+				groups.set(group, bucket);
+			}
+
+			const children = new Map();
+			for (const [childId, parentId] of Object.entries(branchParents)) {
+				const child = info.get(childId);
+				const parent = info.get(parentId);
+				if (!child || !parent || child.group !== parent.group || childId === parentId) continue;
+				const siblings = children.get(parentId) ?? [];
+				siblings.push(childId);
+				children.set(parentId, siblings);
+			}
+			const currentPosition = new Map();
+			for (const bucket of groups.values()) {
+				bucket.forEach((id, index) => currentPosition.set(id, index));
+			}
+			for (const siblings of children.values()) {
+				siblings.sort((a, b) => (currentPosition.get(a) ?? 0) - (currentPosition.get(b) ?? 0));
+			}
+
+			// Drop links that would form a cycle so a bad stored parent cannot loop forever.
+			const safeChildren = new Map();
+			for (const [parentId, siblings] of children) {
+				const kept = [];
+				for (const childId of siblings) {
+					let cursor = branchParents[childId];
+					let guard = 0;
+					let loops = false;
+					while (cursor !== undefined && guard < 64) {
+						if (cursor === childId) {
+							loops = true;
+							break;
+						}
+						cursor = branchParents[cursor];
+						guard += 1;
+					}
+					if (!loops) kept.push(childId);
+				}
+				if (kept.length > 0) safeChildren.set(parentId, kept);
+			}
+
+			const childIds = new Set([...safeChildren.values()].flat());
+			const depthOf = new Map();
+			const order = [];
+			const emitted = new Set();
+			const emit = (id, depth) => {
+				if (emitted.has(id)) return;
+				const record = info.get(id);
+				if (!record) return;
+				emitted.add(id);
+				order.push(id);
+				depthOf.set(id, depth);
+				for (const childId of safeChildren.get(id) ?? []) emit(childId, depth + 1);
+			};
+			for (const bucket of groups.values()) {
+				for (const id of bucket) if (!childIds.has(id)) emit(id, 0);
+				for (const id of bucket) if (!emitted.has(id)) emit(id, 0);
+			}
+
+			// Reset decorations from a previous pass.
+			for (const { item, row } of info.values()) {
+				item.removeAttribute("data-dsh-fork-parent");
+				item.removeAttribute("data-dsh-fork-child");
+				item.removeAttribute("data-dsh-fork-first");
+				item.removeAttribute("data-dsh-fork-last");
+				item.removeAttribute("data-dsh-fork-depth");
+				item.style.removeProperty("--dsh-fork-depth");
+				row.removeAttribute("data-dsh-fork-parent");
+				row.removeAttribute("data-dsh-fork-child");
+				item.hidden = false;
+				item.style.removeProperty("display");
+			}
+			for (const row of rows.values()) {
+				const chip = row.querySelector(".dsh-fork-chip");
+				if (chip && !safeChildren.has((row.getAttribute("data-row-key") ?? "").slice("session:".length))) chip.remove();
+			}
+
+			for (const [parentId, siblings] of safeChildren) {
+				const parent = info.get(parentId);
+				if (!parent) continue;
+				parent.item.setAttribute("data-dsh-fork-parent", "");
+				parent.item.setAttribute("data-dsh-fork-item", "");
+				parent.row.setAttribute("data-dsh-fork-parent", "");
+				ensureForkChip(parent.row, parentId, siblings.length);
+				siblings.forEach((childId, index) => {
+					const child = info.get(childId);
+					if (!child) return;
+					child.item.setAttribute("data-dsh-fork-child", "");
+					child.item.setAttribute("data-dsh-fork-depth", String(depthOf.get(childId) ?? 1));
+					child.item.style.setProperty("--dsh-fork-depth", String(depthOf.get(childId) ?? 1));
+					child.item.setAttribute("data-dsh-fork-item", "");
+					child.row.setAttribute("data-dsh-fork-child", "");
+					if (index === 0) child.item.setAttribute("data-dsh-fork-first", "");
+					if (index === siblings.length - 1) child.item.setAttribute("data-dsh-fork-last", "");
+				});
+			}
+
+			// Give every row in a group a flex order so forks sit directly under their
+			// parent. The host already lays session rows out as a flex column, so this
+			// survives its frequent re-renders without moving React-managed nodes.
+			for (const bucket of groups.values()) {
+				const first = info.get(bucket[0]);
+				if (!first) continue;
+				const group = first.group;
+				const byId = new Map();
+				for (const id of bucket) {
+					const record = info.get(id);
+					if (record && emitted.has(id)) byId.set(id, record);
+				}
+				const ordered = [];
+				for (const id of order) if (byId.has(id)) ordered.push(byId.get(id));
+				const itemSet = new Set(ordered.map((record) => record.item));
+				const kids = [...group.children];
+				const firstItem = kids.findIndex((child) => itemSet.has(child));
+				let sequence = 0;
+				if (firstItem > 0) {
+					for (let index = 0; index < firstItem; index += 1) kids[index].style.order = String(sequence++);
+				}
+				for (const record of ordered) {
+					record.item.style.order = String(sequence);
+					sequence += 1;
+				}
+				for (let index = 0; index < kids.length; index += 1) {
+					if (index <= firstItem || itemSet.has(kids[index])) continue;
+					kids[index].style.order = String(sequence++);
+				}
+			}
+
+			// Collapse everything below a closed fork.
+			for (const [id, record] of info) {
+				let cursor = branchParents[id];
+				let guard = 0;
+				let hidden = false;
+				while (cursor !== undefined && guard < 64) {
+					if (collapsedForks.has(cursor)) {
+						hidden = true;
+						break;
+					}
+					cursor = branchParents[cursor];
+					guard += 1;
+				}
+				if (hidden) {
+					record.item.hidden = true;
+					record.item.style.display = "none";
+				}
+			}
+		}
+
+		function headerFor(list, section) {
+			let header = headers.get(section.id);
+			if (!header || !header.isConnected || header.parentElement !== list) {
+				header = document.createElement("div");
+				header.setAttribute(HEADER_ATTR, "");
+				header.setAttribute("role", "button");
+				header.setAttribute("tabindex", "0");
+				header.dataset.section = section.id;
+				header.innerHTML =
+					'<span class="dsh-sections-caret" aria-hidden="true">▾</span>' +
+					'<span class="dsh-sections-dot" aria-hidden="true"></span>' +
+					'<span class="dsh-sections-icon" aria-hidden="true"></span>' +
+					'<span class="dsh-sections-name"></span>' +
+					'<span class="dsh-sections-count"></span>' +
+					'<span class="dsh-sections-running"></span>' +
+					'<span class="dsh-sections-branches"></span>' +
+					'<button type="button" class="dsh-sections-menu" data-dsh-sections-menu aria-haspopup="menu" aria-expanded="false" aria-label="Section actions" title="Section actions">⋯</button>';
+				header.querySelector("[data-dsh-sections-menu]")?.addEventListener("click", (event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					openSectionMenu(header, section.id, event.currentTarget);
+				});
+				header.addEventListener("click", (event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					toggle(section.id);
+				});
+				header.addEventListener("keydown", (event) => {
+					if (event.target !== header) return;
+					if (event.key !== "Enter" && event.key !== " ") return;
+					event.preventDefault();
+					event.stopPropagation();
+					toggle(section.id);
+				});
+				headers.set(section.id, header);
+			}
+			const name = header.querySelector(".dsh-sections-name");
+			if (name && name.textContent !== section.name) name.textContent = section.name;
+			const count = header.querySelector(".dsh-sections-count");
+			const countText = String(section.groups.length);
+			if (count && count.textContent !== countText) count.textContent = countText;
+			const icon = header.querySelector(".dsh-sections-icon");
+			if (icon) {
+				icon.textContent = section.icon ?? "";
+				icon.hidden = (section.icon ?? "") === "";
+			}
+			const dot = header.querySelector(".dsh-sections-dot");
+			if (dot) dot.hidden = (section.color ?? "") === "";
+			if (section.color) header.style.setProperty("--dsh-section-color", section.color);
+			else header.style.removeProperty("--dsh-section-color");
+			let running = 0;
+			for (const group of section.groups) running += runningCounts.get(groupKey(group)) ?? 0;
+			const activity = header.querySelector(".dsh-sections-running");
+			if (activity) {
+				activity.hidden = running === 0;
+				activity.textContent = running === 0 ? "" : `● ${running}`;
+				activity.title = running === 0 ? "" : `${running} running session${running === 1 ? "" : "s"}`;
+			}
+			let branches = 0;
+			for (const group of section.groups) branches += branchCounts.get(groupKey(group)) ?? 0;
+			const branchBadge = header.querySelector(".dsh-sections-branches");
+			if (branchBadge) {
+				branchBadge.hidden = branches === 0;
+				branchBadge.textContent = branches === 0 ? "" : `⑂ ${branches}`;
+				branchBadge.title = branches === 0 ? "" : `${branches} branch session${branches === 1 ? "" : "s"}`;
+			}
+			const open = collapsed[section.id] !== true;
+			header.dataset.open = open ? "true" : "false";
+			header.setAttribute("aria-expanded", open ? "true" : "false");
+			header.setAttribute(
+				"aria-label",
+				`${section.name}, ${section.groups.length} workspaces${running > 0 ? `, ${running} running` : ""}${branches > 0 ? `, ${branches} branches` : ""}`
+			);
+			return header;
+		}
+
+		function setGroupVisible(group, visible) {
+			if (visible) {
+				if (group.dataset.dshSectionsHidden === "1") {
+					group.style.display = "";
+					delete group.dataset.dshSectionsHidden;
+				}
+				return;
+			}
+			if (group.style.display !== "none") {
+				group.style.display = "none";
+				group.dataset.dshSectionsHidden = "1";
+			}
+		}
+
+		function refreshVisibility(plan) {
+			for (const section of plan.sections) {
+				const visible = collapsed[section.id] !== true;
+				for (const group of section.groups) setGroupVisible(group, visible);
+				const header = headers.get(section.id);
+				if (header) {
+					header.dataset.open = visible ? "true" : "false";
+					header.setAttribute("aria-expanded", visible ? "true" : "false");
+				}
+			}
+		}
+
+		function toggle(id) {
+			collapsed[id] = collapsed[id] !== true;
+			writeCollapsed(collapsed);
+			const list = findList();
+			if (!list) return;
+			refreshVisibility(buildPlan(list));
+		}
+
+		function orderMatches(list, desired) {
+			const children = Array.from(list.children);
+			if (children.length !== desired.length) return false;
+			for (let index = 0; index < desired.length; index += 1) {
+				if (children[index] !== desired[index]) return false;
+			}
+			return true;
+		}
+
+		function removeHeaders(list) {
+			for (const header of Array.from(list.querySelectorAll(`[${HEADER_ATTR}]`))) header.remove();
+			headers.clear();
+		}
+
+		function workspaceViewMode(list) {
+			if (list?.querySelector('[role="group"] [data-row-key^="workspace:"]')) return "tree";
+			return "workspace";
+		}
+
+		function updateEditVisibility(supported) {
+			const button = editButton ?? document.querySelector("[data-dsh-sections-edit]");
+			if (!button) return;
+			button.hidden = !supported;
+			button.title = supported
+				? "Edit workspace sections"
+				: "Switch Group by to WorkSpace to edit sections";
+		}
+
+		function ensureEditButton() {
+			const list = findList();
+			if (!list) return;
+			const root = list.closest('[class*="root"]') ?? document;
+			const actions = root.querySelector('[class*="headerActions"]');
+			if (!actions) return;
+			if (editButton && editButton.isConnected) return;
+			const existing = actions.querySelector("[data-dsh-sections-edit]");
+			if (existing) {
+				editButton = existing;
+				return;
+			}
+			const button = document.createElement("button");
+			button.type = "button";
+			button.setAttribute("data-dsh-sections-edit", "");
+			button.className = "dsh-sec-edit";
+			button.title = "Edit workspace sections";
+			button.setAttribute("aria-label", "Edit workspace sections");
+			button.innerHTML =
+				'<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+				'<path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>' +
+				'<circle cx="12.6" cy="11.5" r="1.4" stroke="currentColor" stroke-width="1.1"/>' +
+				"</svg>";
+			button.addEventListener("click", (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				openEditor(button);
+			});
+			actions.insertBefore(button, actions.firstChild);
+			editButton = button;
+		}
+
+		function applyNow() {
+			if (disposed) return;
+			const list = findList();
+			if (!list) {
+				if (boundList) removeHeaders(boundList);
+				updateEditVisibility(false);
+				branchCounts = collectBranchCounts();
+				const tree = document.querySelector('[role="tree"]');
+				if (tree) {
+					decorateBranchRows(tree);
+					nestBranchRows(tree);
+				}
+				return;
+			}
+			boundList = list;
+			if (!currentPlan) return;
+			const mode = workspaceViewMode(list);
+			if (mode === "tree") {
+				removeHeaders(list);
+				updateEditVisibility(false);
+				branchCounts = collectBranchCounts();
+				for (const group of collect(list)) setGroupVisible(group, true);
+				list.setAttribute("data-dsh-fork-design", FORK_DESIGN);
+				decorateBranchRows(list);
+				nestBranchRows(list);
+				return;
+			}
+			ensureEditButton();
+			updateEditVisibility(true);
+			repairUngroupedSessions();
+			runningCounts = collectRunningCounts();
+			branchCounts = collectBranchCounts();
+			const plan = buildPlan(list);
+			const activeKey = activeGroupKey(list);
+			if (activeKey !== "") {
+				for (const section of plan.sections) {
+					const index = section.groups.findIndex((group) => groupKey(group) === activeKey);
+					if (index > 0) {
+						const [group] = section.groups.splice(index, 1);
+						section.groups.unshift(group);
+					}
+				}
+			}
+			autoPlaceLeftovers(plan);
+			if (plan.sections.length === 0) {
+				removeHeaders(list);
+				for (const group of collect(list)) setGroupVisible(group, true);
+				return;
+			}
+			const desired = [];
+			for (const section of plan.sections) {
+				desired.push(headerFor(list, section));
+				desired.push(...section.groups);
+			}
+			desired.push(...plan.leftovers);
+			if (!orderMatches(list, desired)) {
+				const scroller = list.closest('[class*="listArea"]') ?? list.parentElement;
+				const scrollTop = scroller?.scrollTop ?? 0;
+				applying = true;
+				try {
+					list.replaceChildren(...desired);
+				} finally {
+					applying = false;
+				}
+				if (scroller) scroller.scrollTop = scrollTop;
+			}
+			refreshVisibility(plan);
+			list.setAttribute("data-dsh-fork-design", FORK_DESIGN);
+			decorateBranchRows(list);
+			nestBranchRows(list);
+		}
+
+		function schedule(delay = APPLY_DELAY) {
+			if (disposed) return;
+			if (applyTimer !== 0) return;
+			applyTimer = window.setTimeout(() => {
+				applyTimer = 0;
+				applyNow();
+			}, delay);
+		}
+
+		async function fetchPlan() {
+			const response = await fetch(ENDPOINT, { cache: "no-store", credentials: "same-origin" });
+			if (!response.ok) throw new Error(`Sections request failed (${response.status}).`);
+			const parsed = await response.json();
+			const plan = normalizePlan(parsed);
+			if (!plan) throw new Error("Sections response was empty.");
+			return plan;
+		}
+
+		async function savePlan(plan) {
+			const response = await fetch(ENDPOINT, {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(plan)
+			});
+			let body = null;
+			try {
+				body = await response.json();
+			} catch {
+				void 0;
+			}
+			if (!response.ok) {
+				throw new Error(body && typeof body.error === "string" ? body.error : `Saving failed (${response.status}).`);
+			}
+			return true;
+		}
+
+		async function fetchDefaults() {
+			const response = await fetch(`${ENDPOINT}?defaults=1`, { cache: "no-store", credentials: "same-origin" });
+			if (!response.ok) throw new Error(`Defaults request failed (${response.status}).`);
+			const parsed = await response.json();
+			const plan = normalizePlan(parsed, false);
+			if (!plan) throw new Error("Defaults response was empty.");
+			return plan;
+		}
+
+		function adoptPlan(plan) {
+			currentPlan = plan;
+			setCollapsedFromPlan(plan);
+			writeCache(plan);
+			schedule(0);
+		}
+
+		function scheduleRetry() {
+			if (disposed || retryTimer !== 0) return;
+			retryTimer = window.setTimeout(() => {
+				retryTimer = 0;
+				loadInitialPlan();
+			}, RETRY_DELAY);
+		}
+
+		function loadInitialPlan() {
+			fetchPlan()
+				.then((plan) => {
+					if (disposed) return;
+					if (retryTimer !== 0) {
+						window.clearTimeout(retryTimer);
+						retryTimer = 0;
+					}
+					adoptPlan(plan);
+				})
+				.catch(() => {
+					if (!disposed && currentPlan === null) scheduleRetry();
+				});
+		}
+
+		function syncPlanFromServer() {
+			if (disposed || planSyncBusy) return;
+			planSyncBusy = true;
+			let nextRevision = "";
+			fetch(`${ENDPOINT}?meta=1`, { cache: "no-store", credentials: "same-origin" })
+				.then((response) => {
+					if (!response.ok) throw new Error("Plan synchronization is unavailable.");
+					return response.json();
+				})
+				.then((body) => {
+					const revision = typeof body?.revision === "string" ? body.revision : "";
+					if (revision === "" || revision === serverRevision) return null;
+					nextRevision = revision;
+					return fetchPlan();
+				})
+				.then((plan) => {
+					if (!plan || disposed) return;
+					// Only remember the revision after the plan was fetched
+					// successfully; a failed detail request must be retried on
+					// the next poll instead of being skipped forever.
+					serverRevision = nextRevision;
+					if (currentPlan !== null) {
+						const sectionsEqual = JSON.stringify(plan.sections) === JSON.stringify(currentPlan.sections);
+						const rulesEqual = JSON.stringify(plan.rules ?? []) === JSON.stringify(currentPlan.rules ?? []);
+						if (sectionsEqual && rulesEqual) return;
+					}
+					if (editor !== null) {
+						pendingPlan = plan;
+						setStatus("Sections were changed outside this dialog. Close it to load the new grouping.", false);
+						return;
+					}
+					adoptPlan(plan);
+					notifyMenu(pluginCtx, "Sidebar sections changed", true);
+				})
+				.catch(() => {
+					void 0;
+				})
+				.finally(() => {
+					planSyncBusy = false;
+				});
+		}
+
+		function workspaceFacts() {
+			try {
+				const snapshot = pluginCtx?.get?.("workspaces")?.list?.getSnapshot?.();
+				const items = Array.isArray(snapshot?.items) ? snapshot.items : [];
+				return items
+					.filter((item) => item && typeof item.workspaceId === "string" && item.workspaceId !== "")
+					.map((item) => ({
+						id: item.workspaceId,
+						title: typeof item.title === "string" ? item.title : "",
+						path: typeof item.path === "string" ? item.path : ""
+					}));
+			} catch {
+				return [];
+			}
+		}
+
+		function ruleText(value) {
+			return String(value ?? "").trim().toLowerCase().replaceAll("\\", "/").replace(/\/+$/, "");
+		}
+
+		function ruleForWorkspace(rules, fact) {
+			const path = ruleText(fact?.path);
+			const title = ruleText(fact?.title);
+			for (const rule of rules) {
+				const pattern = ruleText(rule.pattern);
+				if (pattern === "") continue;
+				if (path !== "" && (path === pattern || path.startsWith(`${pattern}/`))) return rule;
+				if (title !== "" && title.startsWith(pattern)) return rule;
+			}
+			return null;
+		}
+
+		function autoPlaceLeftovers(plan) {
+			if (!currentPlan || editor || autoPlacing) return;
+			const rules = currentPlan.rules ?? [];
+			if (rules.length === 0) return;
+			const leftovers = plan.leftovers.map(groupKey).filter((id) => id !== "");
+			if (leftovers.length === 0) return;
+			const meta = workspaceMeta();
+			const additions = new Map();
+			for (const id of leftovers) {
+				const fact = meta.get(id) ?? { id, title: "", path: "" };
+				const rule = ruleForWorkspace(rules, fact);
+				if (!rule) continue;
+				const list = additions.get(rule.sectionId) ?? [];
+				list.push(id);
+				additions.set(rule.sectionId, list);
+			}
+			if (additions.size === 0) return;
+			const signature = JSON.stringify({
+				rules: rules.map((rule) => [rule.pattern, rule.sectionId]),
+				ids: [...leftovers].sort()
+			});
+			if (signature === autoPlaceSignature) return;
+			autoPlaceSignature = signature;
+			const sections = currentPlan.sections.map((section) => ({
+				id: section.id,
+				name: section.name,
+				icon: section.icon ?? "",
+				color: section.color ?? "",
+				ids: [...section.ids]
+			}));
+			let count = 0;
+			for (const [sectionId, ids] of additions) {
+				const target = sections.find((section) => section.id === sectionId);
+				if (!target) continue;
+				for (const id of ids) {
+					if (target.ids.includes(id)) continue;
+					target.ids.push(id);
+					count += 1;
+				}
+			}
+			if (count === 0) return;
+			autoPlacing = true;
+			commitSidebarSections(sections).then((ok) => {
+				autoPlacing = false;
+				if (ok) {
+					notifyMenu(pluginCtx, `Placed ${count} workspace${count === 1 ? "" : "s"} automatically`, true);
+				} else {
+					autoPlaceSignature = "";
+					notifyMenu(pluginCtx, "Could not auto-place new workspaces", false);
+				}
+			});
+		}
+
+		function workspaceMeta() {
+			const map = new Map();
+			for (const fact of workspaceFacts()) {
+				map.set(fact.id, {
+					id: fact.id,
+					title: fact.title === "" ? "Untitled workspace" : fact.title,
+					path: fact.path
+				});
+			}
+			const rows = Array.from(document.querySelectorAll('[data-row-key^="workspace:"]'));
+			for (const row of rows) {
+				const key = row.getAttribute("data-row-key") ?? "";
+				const id = key.slice("workspace:".length);
+				if (id === "") continue;
+				const title = (row.textContent ?? "").trim().replace(/\s+/g, " ");
+				const existing = map.get(id);
+				map.set(id, {
+					id,
+					title: title === "" ? existing?.title ?? "Untitled workspace" : title,
+					path: existing?.path ?? ""
+				});
+			}
+			return map;
+		}
+
+		function clonePlan(plan) {
+			return {
+				version: 1,
+				sections: plan.sections.map((section) => ({
+					id: section.id,
+					name: section.name,
+					icon: section.icon ?? "",
+					color: section.color ?? "",
+					ids: [...section.ids]
+				})),
+				collapsed: [...(plan.collapsed ?? [])],
+				rules: (plan.rules ?? []).map((rule) => ({ ...rule }))
+			};
+		}
+
+		function sectionOptionLabel(section) {
+			return section.name.trim() === "" ? "Untitled section" : section.name.trim();
+		}
+
+		function openEditor(trigger, initialTab = "sections") {
+			if (editor || !currentPlan) return;
+			editor = {
+				trigger,
+				tab: initialTab === "ai" ? "ai" : "sections",
+				draft: clonePlan(currentPlan),
+				rules: clonePlan(currentPlan).rules,
+				workspaces: workspaceMeta(),
+				status: "",
+				error: false,
+				saving: false,
+				overlay: null,
+				body: null,
+				statusNode: null,
+				saveButton: null,
+				resetButton: null,
+				cancelButton: null,
+				noteNode: null,
+				tabs: null,
+				organizer: organizerData,
+				organizerLoading: false,
+				organizerFailed: false,
+				organizerRunning: false,
+				organizerStatus: "",
+				organizerError: false
+			};
+			const overlay = document.createElement("div");
+			overlay.className = "dsh-sec-overlay";
+			overlay.addEventListener("mousedown", (event) => {
+				if (event.target === overlay) closeEditor();
+			});
+			const dialog = document.createElement("div");
+			dialog.className = "dsh-sec-dialog";
+			dialog.setAttribute("role", "dialog");
+			dialog.setAttribute("aria-modal", "true");
+			dialog.setAttribute("aria-label", "Workspace sections");
+			const head = document.createElement("div");
+			head.className = "dsh-sec-head";
+			const heading = document.createElement("h2");
+			heading.textContent = "Workspace sections";
+			const note = document.createElement("p");
+			note.textContent =
+				"Group the Workspaces list. Workspaces left in Unsorted stay at the bottom of the sidebar.";
+			const close = document.createElement("button");
+			close.type = "button";
+			close.className = "dsh-sec-close";
+			close.setAttribute("aria-label", "Close");
+			close.textContent = "×";
+			close.addEventListener("click", closeEditor);
+			head.append(heading, note, close);
+			const body = document.createElement("div");
+			body.className = "dsh-sec-body";
+			const foot = document.createElement("div");
+			foot.className = "dsh-sec-foot";
+			const reset = document.createElement("button");
+			reset.type = "button";
+			reset.className = "dsh-sec-link";
+			reset.textContent = "Reset to defaults";
+			reset.addEventListener("click", () => resetEditor());
+			const status = document.createElement("span");
+			status.className = "dsh-sec-status";
+			const cancel = document.createElement("button");
+			cancel.type = "button";
+			cancel.className = "dsh-sec-btn";
+			cancel.textContent = "Cancel";
+			cancel.addEventListener("click", closeEditor);
+			const save = document.createElement("button");
+			save.type = "button";
+			save.className = "dsh-sec-btn";
+			save.dataset.primary = "true";
+			save.textContent = "Save";
+			save.addEventListener("click", () => saveEditor());
+			foot.append(reset, status, cancel, save);
+			const tabs = document.createElement("div");
+			tabs.className = "dsh-sec-tabs";
+			tabs.setAttribute("role", "tablist");
+			tabs.setAttribute("aria-label", "Workspace sections settings");
+			const makeTab = (id, label) => {
+				const button = document.createElement("button");
+				button.type = "button";
+				button.className = "dsh-sec-tab";
+				button.setAttribute("role", "tab");
+				button.id = `dsh-sec-tab-${id}`;
+				button.textContent = label;
+				button.addEventListener("click", () => setEditorTab(id));
+				return button;
+			};
+			const sectionsTab = makeTab("sections", "Sections");
+			const organizerTab = makeTab("ai", "AI organizer");
+			tabs.append(sectionsTab, organizerTab);
+			dialog.append(head, tabs, body, foot);
+			overlay.append(dialog);
+
+			editor.overlay = overlay;
+			editor.body = body;
+			editor.statusNode = status;
+			editor.saveButton = save;
+			editor.resetButton = reset;
+			editor.cancelButton = cancel;
+			editor.noteNode = note;
+			editor.tabs = { sections: sectionsTab, ai: organizerTab };
+			document.body.append(overlay);
+			document.addEventListener("keydown", onEditorKey, true);
+			renderEditor();
+			if (editor.tab === "ai") {
+				if (organizerData === null) ensureOrganizerData();
+				else refreshOrganizerData();
+			} else {
+				const first = body.querySelector(".dsh-sec-name");
+				if (first) first.focus();
+			}
+		}
+
+		function setEditorTab(tab) {
+			if (!editor || editor.tab === tab) return;
+			editor.tab = tab;
+			renderEditor();
+			if (tab === "ai") {
+				if (editor.organizer === null && !editor.organizerFailed) ensureOrganizerData();
+				else if (editor.organizer !== null) refreshOrganizerData();
+			}
+		}
+
+		function applyEditorChrome() {
+			if (!editor) return;
+			const onOrganizer = editor.tab === "ai";
+			if (editor.tabs !== null) {
+				editor.tabs.sections.setAttribute("aria-selected", onOrganizer ? "false" : "true");
+				editor.tabs.ai.setAttribute("aria-selected", onOrganizer ? "true" : "false");
+				editor.tabs.sections.tabIndex = onOrganizer ? -1 : 0;
+				editor.tabs.ai.tabIndex = onOrganizer ? 0 : -1;
+			}
+			if (editor.noteNode !== null) {
+				editor.noteNode.textContent = onOrganizer
+					? "An AI pass keeps the sections tidy. It changes the grouping only when that helps, and every change can be undone below."
+					: "Group the Workspaces list. Workspaces left in Unsorted stay at the bottom of the sidebar.";
+			}
+			editor.resetButton.hidden = onOrganizer;
+			editor.saveButton.hidden = onOrganizer;
+			editor.statusNode.hidden = onOrganizer;
+			editor.cancelButton.textContent = onOrganizer ? "Close" : "Cancel";
+			editor.cancelButton.style.marginLeft = onOrganizer ? "auto" : "";
+		}
+
+		function closeEditor() {
+			if (!editor) return;
+			const trigger = editor.trigger;
+			document.removeEventListener("keydown", onEditorKey, true);
+			editor.overlay.remove();
+			editor = null;
+			if (pendingPlan !== null) {
+				const plan = pendingPlan;
+				pendingPlan = null;
+				adoptPlan(plan);
+				notifyMenu(pluginCtx, "Sidebar sections changed", true);
+			}
+			if (trigger && trigger.isConnected) trigger.focus();
+		}
+
+		function onEditorKey(event) {
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopPropagation();
+			closeEditor();
+		}
+
+		function setStatus(message, error = false) {
+			if (!editor) return;
+			editor.status = message;
+			editor.error = error;
+			editor.statusNode.textContent = message;
+			editor.statusNode.dataset.error = error ? "true" : "false";
+		}
+
+		function assignedWorkspaces(sections) {
+			const set = new Set();
+			for (const section of sections) for (const id of section.ids) set.add(id);
+			return set;
+		}
+
+		function renderEditor() {
+			if (!editor) return;
+			applyEditorChrome();
+			if (editor.tab === "ai") {
+				renderOrganizerTab();
+				return;
+			}
+			renderSectionsEditor();
+		}
+
+		function renderSectionsEditor() {
+			if (!editor) return;
+			const { draft, workspaces, body } = editor;
+			body.replaceChildren();
+			const createIcon = (label, text, action, options = {}) => {
+				const button = document.createElement("button");
+				button.type = "button";
+				button.className = "dsh-sec-icon" + (options.danger ? " dsh-danger" : "");
+				button.textContent = text;
+				button.title = label;
+				button.setAttribute("aria-label", label);
+				button.disabled = options.disabled === true;
+				button.addEventListener("click", action);
+				return button;
+			};
+			const selectFor = (workspaceId, currentSectionId) => {
+				const select = document.createElement("select");
+				select.className = "dsh-sec-select";
+				select.setAttribute("aria-label", "Move workspace to section");
+				for (const section of draft.sections) {
+					const option = document.createElement("option");
+					option.value = section.id;
+					option.textContent = sectionOptionLabel(section);
+					if (section.id === currentSectionId) option.selected = true;
+					select.append(option);
+				}
+				const unsorted = document.createElement("option");
+				unsorted.value = "";
+				unsorted.textContent = "Unsorted";
+				if (currentSectionId === "") unsorted.selected = true;
+				select.append(unsorted);
+				select.addEventListener("change", () => {
+					if (select.value === currentSectionId) return;
+					moveWorkspace(workspaceId, select.value);
+				});
+				return select;
+			};
+			const rowFor = (workspaceId, section, index) => {
+				const row = document.createElement("div");
+				row.className = "dsh-sec-row";
+				const known = workspaces.get(workspaceId);
+				const grip = document.createElement("button");
+				grip.type = "button";
+				grip.className = "dsh-sec-row-grip";
+				grip.draggable = true;
+				grip.dataset.wsGrip = workspaceId;
+				grip.innerHTML = gripIcon;
+				grip.title = "Drag to move this workspace to another section or position.";
+				grip.setAttribute("aria-label", `Drag ${known ? known.title : workspaceId} to another section`);
+				grip.addEventListener("dragstart", (event) => {
+					dragState.kind = "workspace";
+					dragState.id = workspaceId;
+					dragState.targetId = null;
+					dragState.cardTargetId = null;
+					row.classList.add("dsh-sec-row-dragging");
+					if (event.dataTransfer) {
+						event.dataTransfer.effectAllowed = "move";
+						try {
+							event.dataTransfer.setData("text/plain", workspaceId);
+						} catch {
+							void 0;
+						}
+						try {
+							event.dataTransfer.setDragImage(row, 14, 10);
+						} catch {
+							void 0;
+						}
+					}
+				});
+				grip.addEventListener("dragend", endDrag);
+				const title = document.createElement("span");
+				title.className = "dsh-sec-title";
+				title.textContent = known ? known.title : "Unknown workspace";
+				row.append(grip, title);
+				if (!known) {
+					const meta = document.createElement("span");
+					meta.className = "dsh-sec-meta";
+					meta.textContent = workspaceId.slice(0, 8);
+					row.append(meta);
+				}
+				row.append(selectFor(workspaceId, section.id));
+				if (section) {
+					row.append(
+						createIcon("Move up", "↑", () => moveMember(section.id, index, -1), {
+							disabled: index === 0
+						}),
+						createIcon("Move down", "↓", () => moveMember(section.id, index, 1), {
+							disabled: index === section.ids.length - 1
+						}),
+						createIcon("Remove from section", "×", () => moveWorkspace(workspaceId, ""), {
+							danger: true
+						})
+					);
+				}
+				row.addEventListener("dragover", (event) => {
+					if (dragState.kind !== "workspace" || dragState.id === workspaceId) return;
+					event.preventDefault();
+					event.stopPropagation();
+					if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+					const rect = row.getBoundingClientRect();
+					const before = event.clientY < rect.top + rect.height / 2;
+					if (dragState.targetId !== workspaceId || dragState.before !== before) {
+						clearRowMarkers();
+						row.classList.add(before ? "dsh-sec-row-drop-before" : "dsh-sec-row-drop-after");
+						dragState.targetId = workspaceId;
+						dragState.before = before;
+					}
+					autoScroll(event);
+				});
+				row.addEventListener("dragleave", (event) => {
+					if (row.contains(event.relatedTarget)) return;
+					row.classList.remove("dsh-sec-row-drop-before", "dsh-sec-row-drop-after");
+					if (dragState.targetId === workspaceId) dragState.targetId = null;
+				});
+				row.addEventListener("drop", (event) => {
+					if (dragState.kind !== "workspace" || !dragState.id) return;
+					event.preventDefault();
+					event.stopPropagation();
+					const rect = row.getBoundingClientRect();
+					const before = event.clientY < rect.top + rect.height / 2;
+					const movingId = dragState.id;
+					const targetSectionId = section ? section.id : "";
+					const targetIndex = section ? section.ids.indexOf(workspaceId) + (before ? 0 : 1) : -1;
+					endDrag();
+					moveWorkspaceTo(movingId, targetSectionId, targetIndex);
+				});
+				return row;
+			};
+
+			const attachWorkspaceDrop = (card, sectionId) => {
+				card.addEventListener("dragover", (event) => {
+					if (dragState.kind !== "workspace") return;
+					event.preventDefault();
+					if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+					if (dragState.cardTargetId !== sectionId) {
+						clearRowMarkers();
+						clearCardHighlight();
+						card.classList.add("dsh-sec-drop-into");
+						dragState.cardTargetId = sectionId;
+					}
+					autoScroll(event);
+				});
+				card.addEventListener("dragleave", (event) => {
+					if (card.contains(event.relatedTarget)) return;
+					card.classList.remove("dsh-sec-drop-into");
+					if (dragState.cardTargetId === sectionId) dragState.cardTargetId = null;
+				});
+				card.addEventListener("drop", (event) => {
+					if (dragState.kind !== "workspace" || !dragState.id) return;
+					event.preventDefault();
+					const movingId = dragState.id;
+					endDrag();
+					moveWorkspaceTo(movingId, sectionId, -1);
+				});
+			};
+
+			const dragState = { kind: null, id: null, targetId: null, before: false, cardTargetId: null };
+			const clearRowMarkers = () => {
+				for (const element of Array.from(body.querySelectorAll(".dsh-sec-row-drop-before, .dsh-sec-row-drop-after"))) {
+					element.classList.remove("dsh-sec-row-drop-before", "dsh-sec-row-drop-after");
+				}
+			};
+			const clearCardHighlight = () => {
+				for (const element of Array.from(body.querySelectorAll(".dsh-sec-drop-into"))) {
+					element.classList.remove("dsh-sec-drop-into");
+				}
+			};
+			const clearDropMarkers = () => {
+				for (const element of Array.from(body.querySelectorAll(".dsh-sec-drop-before, .dsh-sec-drop-after"))) {
+					element.classList.remove("dsh-sec-drop-before", "dsh-sec-drop-after");
+				}
+				clearRowMarkers();
+				clearCardHighlight();
+			};
+			const autoScroll = (event) => {
+				const box = body.getBoundingClientRect();
+				if (event.clientY < box.top + 48) body.scrollTop -= 14;
+				else if (event.clientY > box.bottom - 48) body.scrollTop += 14;
+			};
+			const endDrag = () => {
+				dragState.kind = null;
+				dragState.id = null;
+				dragState.targetId = null;
+				dragState.before = false;
+				dragState.cardTargetId = null;
+				clearDropMarkers();
+				for (const element of Array.from(body.querySelectorAll(".dsh-sec-dragging, .dsh-sec-row-dragging"))) {
+					element.classList.remove("dsh-sec-dragging", "dsh-sec-row-dragging");
+				}
+			};
+
+			const gripIcon =
+				'<svg viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">' +
+				'<circle cx="3" cy="4" r="1.15"/><circle cx="7" cy="4" r="1.15"/>' +
+				'<circle cx="3" cy="8" r="1.15"/><circle cx="7" cy="8" r="1.15"/>' +
+				'<circle cx="3" cy="12" r="1.15"/><circle cx="7" cy="12" r="1.15"/>' +
+				"</svg>";
+
+			for (let index = 0; index < draft.sections.length; index += 1) {
+				const section = draft.sections[index];
+				const card = document.createElement("div");
+				card.className = "dsh-sec-card";
+				const head = document.createElement("div");
+				head.className = "dsh-sec-card-head";
+				const grip = document.createElement("button");
+				grip.type = "button";
+				grip.className = "dsh-sec-grip";
+				grip.draggable = true;
+				grip.dataset.gripSection = section.id;
+				grip.innerHTML = gripIcon;
+				grip.title = "Drag to reorder. Arrow keys also move this section.";
+				grip.setAttribute("aria-label", `Reorder ${sectionOptionLabel(section)}`);
+				grip.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+				grip.addEventListener("dragstart", (event) => {
+					dragState.kind = "section";
+					dragState.id = section.id;
+					dragState.targetId = null;
+					dragState.cardTargetId = null;
+					card.classList.add("dsh-sec-dragging");
+					if (event.dataTransfer) {
+						event.dataTransfer.effectAllowed = "move";
+						try {
+							event.dataTransfer.setData("text/plain", section.id);
+						} catch {
+							void 0;
+						}
+						try {
+							event.dataTransfer.setDragImage(card, 24, 18);
+						} catch {
+							void 0;
+						}
+					}
+				});
+				grip.addEventListener("dragend", endDrag);
+				grip.addEventListener("keydown", (event) => {
+					if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+					event.preventDefault();
+					moveSection(index, event.key === "ArrowUp" ? -1 : 1, section.id);
+				});
+				const name = document.createElement("input");
+				name.className = "dsh-sec-name";
+				name.value = section.name;
+				name.placeholder = "Section name";
+				name.setAttribute("aria-label", "Section name");
+				name.addEventListener("input", () => {
+					section.name = name.value;
+					const label = sectionOptionLabel(section);
+					for (const select of editor.body.querySelectorAll(".dsh-sec-select")) {
+						const option = Array.from(select.options).find((item) => item.value === section.id);
+						if (option) option.textContent = label;
+					}
+				});
+				const tools = document.createElement("div");
+				tools.className = "dsh-sec-tools";
+				tools.append(createIcon("Delete section", "Delete", () => deleteSection(index), { danger: true }));
+				const appearance = document.createElement("div");
+				appearance.className = "dsh-sec-appearance";
+				const iconInput = document.createElement("input");
+				iconInput.className = "dsh-sec-icon-input";
+				iconInput.value = section.icon ?? "";
+				iconInput.maxLength = 8;
+				iconInput.placeholder = "Icon";
+				iconInput.title = "Section icon (emoji or short text)";
+				iconInput.setAttribute("aria-label", "Section icon");
+				iconInput.addEventListener("input", () => {
+					section.icon = iconInput.value.slice(0, 8);
+				});
+				const colorInput = document.createElement("input");
+				colorInput.className = "dsh-sec-color-input";
+				colorInput.value = section.color ?? "";
+				colorInput.maxLength = 7;
+				colorInput.placeholder = "#4d6bfe";
+				colorInput.title = "Section accent colour as #rrggbb";
+				colorInput.setAttribute("aria-label", "Section colour");
+				const swatch = document.createElement("span");
+				swatch.className = "dsh-sec-swatch";
+				swatch.setAttribute("aria-hidden", "true");
+				const updateSwatch = () => {
+					const value = colorInput.value.trim();
+					swatch.style.background = /^#[0-9a-f]{6}$/i.test(value) ? value : "transparent";
+				};
+				colorInput.addEventListener("input", () => {
+					section.color = colorInput.value.trim();
+					updateSwatch();
+				});
+				updateSwatch();
+				appearance.append(iconInput, colorInput, swatch);
+				head.append(grip, name, appearance, tools);
+				card.append(head);
+
+				card.addEventListener("dragover", (event) => {
+					if (dragState.kind !== "section") return;
+					if (!dragState.id || dragState.id === section.id) return;
+					event.preventDefault();
+					if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+					const rect = card.getBoundingClientRect();
+					const before = event.clientY < rect.top + rect.height / 2;
+					if (dragState.targetId !== section.id || dragState.before !== before) {
+						clearDropMarkers();
+						card.classList.add(before ? "dsh-sec-drop-before" : "dsh-sec-drop-after");
+						dragState.targetId = section.id;
+						dragState.before = before;
+					}
+					autoScroll(event);
+				});
+				card.addEventListener("dragleave", (event) => {
+					if (card.contains(event.relatedTarget)) return;
+					card.classList.remove("dsh-sec-drop-before", "dsh-sec-drop-after");
+					if (dragState.targetId === section.id) dragState.targetId = null;
+				});
+				card.addEventListener("drop", (event) => {
+					if (dragState.kind !== "section" || !dragState.id) return;
+					event.preventDefault();
+					const rect = card.getBoundingClientRect();
+					const before = event.clientY < rect.top + rect.height / 2;
+					const fromId = dragState.id;
+					endDrag();
+					reorderSections(fromId, section.id, before);
+				});
+				attachWorkspaceDrop(card, section.id);
+				const members = document.createElement("div");
+				members.className = "dsh-sec-members";
+				if (section.ids.length === 0) {
+					const empty = document.createElement("div");
+					empty.className = "dsh-sec-empty";
+					empty.textContent = "Empty section — it is hidden in the sidebar until it has a workspace.";
+					members.append(empty);
+				} else {
+					section.ids.forEach((workspaceId, memberIndex) => {
+						members.append(rowFor(workspaceId, section, memberIndex));
+					});
+				}
+				card.append(members);
+				body.append(card);
+			}
+
+			const add = document.createElement("button");
+			add.type = "button";
+			add.className = "dsh-sec-add";
+			add.textContent = "+ Add section";
+			add.addEventListener("click", addSection);
+			body.append(add);
+
+			const assigned = assignedWorkspaces(draft.sections);
+			const unsorted = [...workspaces.keys()].filter((id) => !assigned.has(id));
+			const card = document.createElement("div");
+			card.className = "dsh-sec-card";
+			const head = document.createElement("div");
+			head.className = "dsh-sec-card-head";
+			const label = document.createElement("div");
+			label.className = "dsh-sec-name dsh-sec-static";
+			label.textContent = `Unsorted (${unsorted.length})`;
+			head.append(label);
+			card.append(head);
+			const members = document.createElement("div");
+			members.className = "dsh-sec-members";
+			if (unsorted.length === 0) {
+				const empty = document.createElement("div");
+				empty.className = "dsh-sec-empty";
+				empty.textContent = "Every workspace is in a section.";
+				members.append(empty);
+			} else {
+				for (const workspaceId of unsorted) members.append(rowFor(workspaceId, null, 0));
+			}
+			attachWorkspaceDrop(card, "");
+			card.append(members);
+			body.append(card);
+
+			const rules = draft.rules ?? (draft.rules = []);
+			const rulesCard = document.createElement("div");
+			rulesCard.className = "dsh-sec-card";
+			const rulesHead = document.createElement("div");
+			rulesHead.className = "dsh-sec-card-head";
+			const rulesLabel = document.createElement("div");
+			rulesLabel.className = "dsh-sec-name dsh-sec-static";
+			rulesLabel.textContent = "Auto-placement rules";
+			rulesHead.append(rulesLabel);
+			rulesCard.append(rulesHead);
+			const rulesBody = document.createElement("div");
+			rulesBody.className = "dsh-sec-rules";
+			if (rules.length === 0) {
+				const empty = document.createElement("div");
+				empty.className = "dsh-sec-empty";
+				empty.textContent = "No rules yet. Add a path or title prefix and a target section.";
+				rulesBody.append(empty);
+			}
+			const rerenderEditor = () => {
+				const scrollTop = editor.body.scrollTop;
+				renderEditor();
+				editor.body.scrollTop = scrollTop;
+			};
+			for (const rule of rules) {
+				const row = document.createElement("div");
+				row.className = "dsh-sec-rule";
+				const pattern = document.createElement("input");
+				pattern.className = "dsh-sec-pattern";
+				pattern.value = rule.pattern;
+				pattern.placeholder = "/path/prefix or title prefix";
+				pattern.setAttribute("aria-label", "Workspace path or title prefix");
+				pattern.addEventListener("input", () => {
+					rule.pattern = pattern.value;
+				});
+				pattern.addEventListener("change", rerenderEditor);
+				const arrow = document.createElement("span");
+				arrow.className = "dsh-sec-arrow";
+				arrow.textContent = "→";
+				arrow.setAttribute("aria-hidden", "true");
+				const target = document.createElement("select");
+				target.className = "dsh-sec-select";
+				target.setAttribute("aria-label", "Auto-placement target section");
+				for (const section of draft.sections) {
+					const option = document.createElement("option");
+					option.value = section.id;
+					option.textContent = sectionOptionLabel(section);
+					if (section.id === rule.sectionId) option.selected = true;
+					target.append(option);
+				}
+				target.addEventListener("change", () => {
+					rule.sectionId = target.value;
+					rerenderEditor();
+				});
+				row.append(
+					pattern,
+					arrow,
+					target,
+					createIcon("Delete rule", "×", () => {
+						rules.splice(rules.indexOf(rule), 1);
+						rerenderEditor();
+					}, { danger: true })
+				);
+				rulesBody.append(row);
+			}
+			const addRule = document.createElement("button");
+			addRule.type = "button";
+			addRule.className = "dsh-sec-add";
+			addRule.textContent = "+ Add rule";
+			addRule.disabled = draft.sections.length === 0;
+			addRule.addEventListener("click", () => {
+				let id = `rule-${Date.now().toString(36)}`;
+				while (rules.some((rule) => rule.id === id)) id = `${id}x`;
+				rules.push({ id, pattern: "", sectionId: draft.sections[0].id });
+				rerenderEditor();
+				const inputs = editor.body.querySelectorAll("input.dsh-sec-pattern");
+				inputs[inputs.length - 1]?.focus();
+			});
+			rulesBody.append(addRule);
+			rulesCard.append(rulesBody);
+
+			const preview = document.createElement("div");
+			preview.className = "dsh-sec-preview";
+			const previewLabel = document.createElement("div");
+			previewLabel.className = "dsh-sec-empty";
+			previewLabel.textContent = "Preview — unassigned workspaces";
+			preview.append(previewLabel);
+			const unassigned = unsorted.map((id) => workspaces.get(id)).filter(Boolean);
+			if (unassigned.length === 0) {
+				const empty = document.createElement("div");
+				empty.className = "dsh-sec-empty";
+				empty.textContent = "Every workspace is in a section.";
+				preview.append(empty);
+			} else {
+				for (const fact of unassigned) {
+					const row = document.createElement("div");
+					row.className = "dsh-sec-preview-row";
+					const title = document.createElement("span");
+					title.className = "dsh-sec-title";
+					title.textContent = fact.title;
+					title.title = fact.path || fact.title;
+					const arrow = document.createElement("span");
+					arrow.className = "dsh-sec-arrow";
+					arrow.textContent = "→";
+					arrow.setAttribute("aria-hidden", "true");
+					const targetLabel = document.createElement("span");
+					targetLabel.className = "dsh-sec-preview-target";
+					const rule = ruleForWorkspace(rules, fact);
+					const targetSection = rule ? draft.sections.find((section) => section.id === rule.sectionId) : null;
+					targetLabel.textContent = targetSection ? sectionOptionLabel(targetSection) : "No match";
+					targetLabel.dataset.match = targetSection ? "true" : "false";
+					row.append(title, arrow, targetLabel);
+					preview.append(row);
+				}
+			}
+			rulesCard.append(preview);
+			body.append(rulesCard);
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* AI organizer                                                       */
+		/* ------------------------------------------------------------------ */
+
+		function organizerErrorText(error) {
+			const message = error instanceof Error ? error.message : String(error);
+			return message;
+		}
+
+		function setOrganizerStatus(message, error = false) {
+			if (!editor) return;
+			editor.organizerStatus = message;
+			editor.organizerError = error;
+			if (editor.tab === "ai") renderOrganizerTab();
+		}
+
+		function ensureOrganizerData(force = false) {
+			if (!editor || editor.organizerLoading) return;
+			if (!force && (editor.organizer !== null || editor.organizerFailed)) return;
+			editor.organizerLoading = true;
+			editor.organizerFailed = false;
+			fetch(ORGANIZER_ENDPOINT, { cache: "no-store", credentials: "same-origin" })
+				.then((response) => {
+					if (!response.ok) throw new Error(`The AI organizer is unavailable (${response.status}).`);
+					return response.json();
+				})
+				.then((data) => {
+					if (!editor) return;
+					editor.organizerLoading = false;
+					editor.organizer = data;
+					organizerData = data;
+					if (editor.tab === "ai") renderOrganizerTab();
+				})
+				.catch((error) => {
+					if (!editor) return;
+					editor.organizerLoading = false;
+					editor.organizerFailed = true;
+					editor.organizer = null;
+					setOrganizerStatus(organizerErrorText(error), true);
+				});
+		}
+
+		function refreshOrganizerData() {
+			if (!editor || editor.organizerLoading) return;
+			editor.organizerLoading = true;
+			fetch(ORGANIZER_ENDPOINT, { cache: "no-store", credentials: "same-origin" })
+				.then((response) => {
+					if (!response.ok) throw new Error(`The AI organizer is unavailable (${response.status}).`);
+					return response.json();
+				})
+				.then((data) => {
+					if (!editor) return;
+					editor.organizerLoading = false;
+					const previous = editor.organizer === null ? "" : JSON.stringify(editor.organizer);
+					if (previous === JSON.stringify(data)) return;
+					editor.organizer = data;
+					organizerData = data;
+					if (editor.tab === "ai") renderOrganizerTab();
+				})
+				.catch(() => {
+					if (editor) editor.organizerLoading = false;
+				});
+		}
+
+		function saveOrganizerSettings(patch) {
+			if (!editor || editor.organizer === null) return;
+			const previous = editor.organizer;
+			editor.organizer = { ...previous, config: { ...previous.config, ...patch } };
+			renderOrganizerTab();
+			fetch(ORGANIZER_ENDPOINT, {
+				method: "PUT",
+				credentials: "same-origin",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(patch)
+			})
+				.then(async (response) => {
+					const body = await response.json().catch(() => null);
+					if (!response.ok || body === null) {
+						throw new Error(body?.error ?? `The setting could not be saved (${response.status}).`);
+					}
+					if (!editor) return;
+					editor.organizer = body;
+					organizerData = body;
+					editor.organizerStatus = "";
+					editor.organizerError = false;
+					renderOrganizerTab();
+				})
+				.catch((error) => {
+					if (!editor) return;
+					editor.organizer = previous;
+					organizerData = previous;
+					setOrganizerStatus(organizerErrorText(error), true);
+				});
+		}
+
+		function draftSectionsSignature(sections, rules) {
+			return JSON.stringify({
+				sections: (sections ?? []).map((section) => ({
+					id: section.id,
+					name: (section.name ?? "").trim(),
+					icon: (section.icon ?? "").trim(),
+					color: (section.color ?? "").trim().toLowerCase(),
+					ids: [...section.ids]
+				})),
+				rules: (rules ?? [])
+					.map((rule) => ({ pattern: (rule.pattern ?? "").trim(), sectionId: rule.sectionId }))
+					.filter((rule) => rule.pattern !== "")
+			});
+		}
+
+		function editorSectionsDirty() {
+			if (!editor || !currentPlan) return false;
+			return (
+				draftSectionsSignature(editor.draft.sections, editor.draft.rules) !==
+				draftSectionsSignature(currentPlan.sections, currentPlan.rules)
+			);
+		}
+
+		function adoptOrganizerPlan(plan) {
+			const normalized = normalizePlan(plan);
+			if (normalized === null) return false;
+			pendingPlan = null;
+			adoptPlan(normalized);
+			if (editor) {
+				editor.draft = clonePlan(normalized);
+				editor.workspaces = workspaceMeta();
+			}
+			return true;
+		}
+
+		function runOrganizerNow() {
+			if (!editor || editor.organizerRunning) return;
+			if (editorSectionsDirty()) {
+				setOrganizerStatus("Save or discard your unsaved section edits first.", true);
+				return;
+			}
+			editor.organizerRunning = true;
+			editor.organizerStatus = "Organizing…";
+			editor.organizerError = false;
+			renderOrganizerTab();
+			fetch(ORGANIZER_RUN_ENDPOINT, {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "content-type": "application/json" },
+				body: "{}"
+			})
+				.then(async (response) => {
+					const body = await response.json().catch(() => null);
+					if (body === null) throw new Error(`The organizer request failed (${response.status}).`);
+					if (!response.ok) throw new Error(body.error ?? `The organizer request failed (${response.status}).`);
+					if (!editor) return;
+					editor.organizer = { config: body.config, state: body.state, entries: body.entries };
+					organizerData = editor.organizer;
+					const result = body.result ?? { status: "error", error: "The organizer returned no result." };
+					if (result.status === "applied") {
+						adoptOrganizerPlan(result.plan);
+						setOrganizerStatus(result.summary === "" ? "Sections updated." : result.summary, false);
+						notifyMenu(pluginCtx, "Sidebar sections organized", true);
+					} else if (result.status === "noop") {
+						setOrganizerStatus(result.summary === "" ? "No changes needed." : result.summary, false);
+					} else {
+						// The refreshed payload carries the same reason in "Last pass".
+						setOrganizerStatus("", false);
+					}
+				})
+				.catch((error) => {
+					if (editor) setOrganizerStatus(organizerErrorText(error), true);
+				})
+				.finally(() => {
+					if (!editor) return;
+					editor.organizerRunning = false;
+					if (editor.tab === "ai") renderOrganizerTab();
+				});
+		}
+
+		function undoOrganizerChange(entry) {
+			if (!editor || editor.organizerRunning) return;
+			if (editorSectionsDirty()) {
+				setOrganizerStatus("Save or discard your unsaved section edits first.", true);
+				return;
+			}
+			editor.organizerRunning = true;
+			editor.organizerStatus = "Undoing…";
+			editor.organizerError = false;
+			renderOrganizerTab();
+			fetch(ORGANIZER_UNDO_ENDPOINT, {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ id: entry.id })
+			})
+				.then(async (response) => {
+					const body = await response.json().catch(() => null);
+					if (body === null) throw new Error(`The undo request failed (${response.status}).`);
+					if (!response.ok) throw new Error(body.error ?? `The undo request failed (${response.status}).`);
+					if (!editor) return;
+					editor.organizer = { config: body.config, state: body.state, entries: body.entries };
+					organizerData = editor.organizer;
+					if (body.plan) adoptOrganizerPlan(body.plan);
+					setOrganizerStatus("Change undone.", false);
+					notifyMenu(pluginCtx, "Organizer change undone", true);
+				})
+				.catch((error) => {
+					if (editor) setOrganizerStatus(organizerErrorText(error), true);
+				})
+				.finally(() => {
+					if (!editor) return;
+					editor.organizerRunning = false;
+					if (editor.tab === "ai") renderOrganizerTab();
+				});
+		}
+
+		function organizerSwitch(checked, label, onChange) {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "dsh-sec-switch";
+			button.setAttribute("role", "switch");
+			button.setAttribute("aria-checked", checked ? "true" : "false");
+			button.setAttribute("aria-label", label);
+			button.title = label;
+			button.addEventListener("click", () => {
+				onChange(button.getAttribute("aria-checked") !== "true");
+			});
+			return button;
+		}
+
+		function organizerIntervalLabel(minutes) {
+			if (minutes <= 60) return "Every hour";
+			if (minutes <= 180) return "Every 3 hours";
+			if (minutes <= 360) return "Every 6 hours";
+			if (minutes <= 720) return "Every 12 hours";
+			return "Every day";
+		}
+
+		function relativeTime(value) {
+			const time = Date.parse(typeof value === "string" ? value : "");
+			if (!Number.isFinite(time)) return "";
+			const delta = time - Date.now();
+			const absolute = Math.abs(delta);
+			if (absolute < 45_000) return delta < 0 ? "just now" : "in a moment";
+			const minutes = Math.round(absolute / 60_000);
+			if (minutes < 60) return delta < 0 ? `${minutes} min ago` : `in ${minutes} min`;
+			const hours = Math.round(minutes / 60);
+			if (hours < 36) return delta < 0 ? `${hours} h ago` : `in ${hours} h`;
+			const days = Math.round(hours / 24);
+			return delta < 0 ? `${days} d ago` : `in ${days} d`;
+		}
+
+		function formatDuration(milliseconds) {
+			const value = Number(milliseconds);
+			if (!Number.isFinite(value) || value <= 0) return "";
+			if (value < 1000) return `${Math.round(value)} ms`;
+			return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`;
+		}
+
+		function changeLabel(change) {
+			if (change === null || typeof change !== "object") return "";
+			switch (change.kind) {
+				case "workspace-moved":
+					return `Moved “${change.title}” from ${change.fromName} to ${change.toName}`;
+				case "section-added":
+					return `Added section “${change.name}”`;
+				case "section-removed":
+					return `Removed section “${change.name}”`;
+				case "section-renamed":
+					return `Renamed “${change.from}” to “${change.to}”`;
+				case "section-restyled":
+					return `Updated the look of “${change.name}”`;
+				case "sections-reordered":
+					return "Reordered the sections";
+				case "workspaces-reordered":
+					return `Reordered the workspaces in “${change.name}”`;
+				default:
+					return "";
+			}
+		}
+
+		function organizerCard(title) {
+			const card = document.createElement("div");
+			card.className = "dsh-sec-card";
+			const head = document.createElement("div");
+			head.className = "dsh-sec-card-head";
+			const label = document.createElement("div");
+			label.className = "dsh-sec-name dsh-sec-static";
+			label.textContent = title;
+			head.append(label);
+			card.append(head);
+			return card;
+		}
+
+		function organizerRow(text, control) {
+			const row = document.createElement("div");
+			row.className = "dsh-sec-ai-row";
+			row.append(text, control);
+			return row;
+		}
+
+		function organizerText(title, description) {
+			const box = document.createElement("div");
+			box.className = "dsh-sec-ai-text";
+			const strong = document.createElement("strong");
+			strong.textContent = title;
+			box.append(strong);
+			if (description !== "") {
+				const detail = document.createElement("span");
+				detail.textContent = description;
+				box.append(detail);
+			}
+			return box;
+		}
+
+		function renderOrganizerTab() {
+			if (!editor) return;
+			const body = editor.body;
+			body.replaceChildren();
+			const data = editor.organizer;
+			if (data === null) {
+				const empty = document.createElement("div");
+				empty.className = "dsh-sec-empty";
+				empty.textContent = editor.organizerFailed
+					? "The AI organizer is not available in this window. Restart DeepSeek Harness after installing this version, then reopen this dialog."
+					: "Loading the AI organizer…";
+				body.append(empty);
+				if (editor.organizerFailed) {
+					const retry = document.createElement("button");
+					retry.type = "button";
+					retry.className = "dsh-sec-btn";
+					retry.textContent = "Retry";
+					retry.addEventListener("click", () => {
+						editor.organizerFailed = false;
+						ensureOrganizerData(true);
+					});
+					body.append(retry);
+				}
+				return;
+			}
+
+			const config = data.config ?? { enabled: true, intervalMinutes: 360, protectPinned: true };
+			const state = data.state ?? {};
+
+			const settingsCard = organizerCard("Automatic organizing");
+			const enabledRow = organizerRow(
+				organizerText(
+					"Keep the sidebar tidy",
+					"An AI pass reviews your workspaces and files them into sections in the background."
+				),
+				organizerSwitch(config.enabled, "Enable automatic organizing", (next) => {
+					saveOrganizerSettings({ enabled: next });
+				})
+			);
+			settingsCard.append(enabledRow);
+
+			const intervalText = organizerText("Check every", "Automatic passes only run when the sidebar changed.");
+			const intervalSelect = document.createElement("select");
+			intervalSelect.className = "dsh-sec-ai-select";
+			intervalSelect.setAttribute("aria-label", "Automatic organizer interval");
+			intervalSelect.disabled = !config.enabled;
+			for (const minutes of ORGANIZER_INTERVALS) {
+				const option = document.createElement("option");
+				option.value = String(minutes);
+				option.textContent = organizerIntervalLabel(minutes);
+				if (minutes === config.intervalMinutes) option.selected = true;
+				intervalSelect.append(option);
+			}
+			if (!ORGANIZER_INTERVALS.includes(config.intervalMinutes)) {
+				const option = document.createElement("option");
+				option.value = String(config.intervalMinutes);
+				option.textContent = organizerIntervalLabel(config.intervalMinutes);
+				option.selected = true;
+				intervalSelect.prepend(option);
+			}
+			intervalSelect.addEventListener("change", () => {
+				saveOrganizerSettings({ intervalMinutes: Number(intervalSelect.value) });
+			});
+			settingsCard.append(organizerRow(intervalText, intervalSelect));
+
+			const pinnedRow = organizerRow(
+				organizerText(
+					"Keep Pinned untouched",
+					"Workspaces you filed under Pinned stay there and are never reassigned."
+				),
+				organizerSwitch(config.protectPinned, "Keep the Pinned section untouched", (next) => {
+					saveOrganizerSettings({ protectPinned: next });
+				})
+			);
+			settingsCard.append(pinnedRow);
+			body.append(settingsCard);
+
+			const runCard = organizerCard("Last pass");
+			const runRow = organizerRow(
+				organizerText("Run now", "Ask the organizer to tidy the sections immediately."),
+				(() => {
+					const button = document.createElement("button");
+					button.type = "button";
+					button.className = "dsh-sec-btn";
+					button.dataset.primary = "true";
+					button.textContent = editor.organizerRunning ? "Organizing…" : "Run now";
+					button.disabled = editor.organizerRunning;
+					button.addEventListener("click", runOrganizerNow);
+					return button;
+				})()
+			);
+			runCard.append(runRow);
+
+			const lastLine = document.createElement("div");
+			lastLine.className = "dsh-sec-log-meta";
+			if (typeof state.lastRunAt === "string" && state.lastRunAt !== "") {
+				const outcome =
+					state.lastStatus === "error"
+						? "failed"
+						: state.lastStatus === "noop"
+							? "found nothing to change"
+							: "applied changes";
+				lastLine.textContent = `Last run ${relativeTime(state.lastRunAt)} — ${outcome}${
+					typeof state.lastModel === "string" && state.lastModel !== "" ? ` · ${state.lastModel}` : ""
+				}.`;
+			} else {
+				lastLine.textContent = "Not run yet.";
+			}
+			runCard.append(lastLine);
+
+			if (state.lastStatus === "error" && typeof state.lastError === "string" && state.lastError !== "") {
+				const failure = document.createElement("div");
+				failure.className = "dsh-sec-ai-status";
+				failure.dataset.error = "true";
+				failure.textContent = `Last error: ${state.lastError}`;
+				runCard.append(failure);
+			}
+
+			const nextLine = document.createElement("div");
+			nextLine.className = "dsh-sec-log-meta";
+			nextLine.textContent =
+				config.enabled && typeof state.nextRunAt === "string" && state.nextRunAt !== ""
+					? `Next automatic pass ${relativeTime(state.nextRunAt)}.`
+					: "Automatic passes are off.";
+			runCard.append(nextLine);
+
+			if (editor.organizerStatus !== "") {
+				const status = document.createElement("div");
+				status.className = "dsh-sec-ai-status";
+				status.dataset.error = editor.organizerError ? "true" : "false";
+				status.textContent = editor.organizerStatus;
+				runCard.append(status);
+			}
+			body.append(runCard);
+
+			const logCard = organizerCard("Recent changes");
+			const entries = Array.isArray(data.entries) ? data.entries : [];
+			if (entries.length === 0) {
+				const empty = document.createElement("div");
+				empty.className = "dsh-sec-empty";
+				empty.textContent =
+					"No changes yet. When the organizer edits the sections, every change is listed here with an Undo button.";
+				logCard.append(empty);
+			} else {
+				const log = document.createElement("div");
+				log.className = "dsh-sec-log";
+				for (const entry of entries) {
+					const node = document.createElement("div");
+					node.className = "dsh-sec-log-entry";
+					const head = document.createElement("div");
+					head.className = "dsh-sec-log-head";
+					const time = document.createElement("span");
+					time.className = "dsh-sec-log-time";
+					time.textContent = relativeTime(entry.at);
+					const title = document.createElement("span");
+					title.className = "dsh-sec-log-title";
+					title.textContent =
+						typeof entry.summary === "string" && entry.summary !== "" ? entry.summary : "Organizer update";
+					head.append(time, title);
+					if (typeof entry.undoneAt === "string" && entry.undoneAt !== "") {
+						const badge = document.createElement("span");
+						badge.className = "dsh-sec-badge";
+						badge.textContent = "Undone";
+						head.append(badge);
+					}
+					node.append(head);
+
+					const meta = document.createElement("div");
+					meta.className = "dsh-sec-log-meta";
+					const parts = [entry.trigger === "manual" ? "Manual run" : "Automatic run"];
+					if (typeof entry.model === "string" && entry.model !== "") parts.push(entry.model);
+					const duration = formatDuration(entry.durationMs);
+					if (duration !== "") parts.push(duration);
+					if (entry.tokens && Number.isFinite(Number(entry.tokens.inputTokens))) {
+						const total = Number(entry.tokens.inputTokens) + Number(entry.tokens.outputTokens ?? 0);
+						if (total > 0) parts.push(`${total.toLocaleString()} tokens`);
+					}
+					meta.textContent = parts.join(" · ");
+					node.append(meta);
+
+					const changes = Array.isArray(entry.changes) ? entry.changes : [];
+					if (changes.length > 0) {
+						const list = document.createElement("div");
+						list.className = "dsh-sec-log-changes";
+						for (const change of changes) {
+							const line = changeLabel(change);
+							if (line === "") continue;
+							const row = document.createElement("div");
+							row.className = "dsh-sec-log-change";
+							row.dataset.kind = typeof change.kind === "string" ? change.kind : "";
+							row.textContent = line;
+							list.append(row);
+						}
+						node.append(list);
+					}
+
+					if (entry.undoneAt === null || entry.undoneAt === undefined) {
+						const foot = document.createElement("div");
+						foot.className = "dsh-sec-log-foot";
+						const undo = document.createElement("button");
+						undo.type = "button";
+						undo.className = "dsh-sec-btn";
+						undo.textContent = "Undo";
+						undo.disabled = editor.organizerRunning;
+						undo.addEventListener("click", () => undoOrganizerChange(entry));
+						foot.append(undo);
+						node.append(foot);
+					}
+					log.append(node);
+				}
+				logCard.append(log);
+			}
+			body.append(logCard);
+		}
+
+		function moveWorkspace(workspaceId, targetSectionId) {
+			moveWorkspaceTo(workspaceId, targetSectionId, -1);
+		}
+
+		function moveWorkspaceTo(workspaceId, targetSectionId, targetIndex) {
+			if (!editor) return;
+			const sections = editor.draft.sections;
+			let fromSection = null;
+			let fromIndex = -1;
+			for (const section of sections) {
+				const index = section.ids.indexOf(workspaceId);
+				if (index >= 0) {
+					fromSection = section;
+					fromIndex = index;
+					break;
+				}
+			}
+			if (targetSectionId === "") {
+				if (fromSection) fromSection.ids.splice(fromIndex, 1);
+				const scrollTop = editor.body.scrollTop;
+				renderEditor();
+				editor.body.scrollTop = scrollTop;
+				return;
+			}
+			const target = sections.find((section) => section.id === targetSectionId);
+			if (!target) return;
+			let index = Number.isInteger(targetIndex) && targetIndex >= 0 ? targetIndex : target.ids.length;
+			if (fromSection === target && fromIndex >= 0 && fromIndex < index) index -= 1;
+			if (fromSection) fromSection.ids.splice(fromIndex, 1);
+			index = Math.max(0, Math.min(index, target.ids.length));
+			target.ids.splice(index, 0, workspaceId);
+			const scrollTop = editor.body.scrollTop;
+			renderEditor();
+			editor.body.scrollTop = scrollTop;
+		}
+
+		function moveMember(sectionId, index, delta) {
+			if (!editor) return;
+			const section = editor.draft.sections.find((item) => item.id === sectionId);
+			if (!section) return;
+			const next = index + delta;
+			if (next < 0 || next >= section.ids.length) return;
+			const [id] = section.ids.splice(index, 1);
+			section.ids.splice(next, 0, id);
+			renderEditor();
+		}
+
+		function moveSection(index, delta, focusId) {
+			if (!editor) return;
+			const sections = editor.draft.sections;
+			const next = index + delta;
+			if (next < 0 || next >= sections.length) return;
+			const [section] = sections.splice(index, 1);
+			sections.splice(next, 0, section);
+			const scrollTop = editor.body.scrollTop;
+			renderEditor();
+			editor.body.scrollTop = scrollTop;
+			if (focusId) {
+				const grip = editor.body.querySelector(`[data-grip-section="${focusId}"]`);
+				if (grip) grip.focus();
+			}
+		}
+
+		function reorderSections(fromId, toId, before) {
+			if (!editor || fromId === toId) return;
+			const sections = editor.draft.sections;
+			const fromIndex = sections.findIndex((section) => section.id === fromId);
+			if (fromIndex < 0) return;
+			const [moved] = sections.splice(fromIndex, 1);
+			let toIndex = sections.findIndex((section) => section.id === toId);
+			if (toIndex < 0) toIndex = sections.length;
+			else if (!before) toIndex += 1;
+			sections.splice(toIndex, 0, moved);
+			const scrollTop = editor.body.scrollTop;
+			renderEditor();
+			editor.body.scrollTop = scrollTop;
+		}
+
+		function deleteSection(index) {
+			if (!editor) return;
+			editor.draft.sections.splice(index, 1);
+			renderEditor();
+		}
+
+		function addSection() {
+			if (!editor) return;
+			let id = `section-${Date.now().toString(36)}`;
+			while (editor.draft.sections.some((section) => section.id === id)) id = `${id}x`;
+			editor.draft.sections.push({ id, name: "New section", icon: "", color: "", ids: [] });
+			renderEditor();
+			const inputs = editor.body.querySelectorAll("input.dsh-sec-name");
+			const input = inputs[inputs.length - 1];
+			if (input) {
+				input.focus();
+				input.select();
+			}
+		}
+
+		function normalizedDraft() {
+			const sections = editor.draft.sections.map((section) => ({
+				id: section.id,
+				name: section.name.trim() === "" ? "Untitled section" : section.name.trim(),
+				icon: section.icon?.trim().slice(0, 8) ?? "",
+				color: section.color?.trim().toLowerCase() ?? "",
+				ids: [...section.ids]
+			}));
+			for (const section of sections) {
+				if (section.color !== "" && !/^#[0-9a-f]{6}$/.test(section.color)) {
+					throw new Error("Section colours must use #rrggbb.");
+				}
+			}
+			const ruleIds = new Set();
+			const rules = [];
+			for (const rule of editor.draft.rules ?? []) {
+				const pattern = typeof rule.pattern === "string" ? rule.pattern.trim() : "";
+				const sectionId = typeof rule.sectionId === "string" ? rule.sectionId : "";
+				if (pattern === "" || !sections.some((section) => section.id === sectionId)) continue;
+				let id = typeof rule.id === "string" && rule.id.trim() !== "" ? rule.id.trim() : `rule-${rules.length + 1}`;
+				while (ruleIds.has(id)) id = `${id}x`;
+				ruleIds.add(id);
+				rules.push({ id, pattern, sectionId });
+			}
+			return { version: 1, sections, collapsed: collapsedIds(), rules };
+		}
+
+		async function saveEditor() {
+			if (!editor || editor.saving) return;
+			let plan;
+			try {
+				plan = normalizedDraft();
+			} catch (error) {
+				setStatus(error instanceof Error ? error.message : String(error), true);
+				return;
+			}
+			editor.saving = true;
+			editor.saveButton.disabled = true;
+			setStatus("Saving…");
+			try {
+				const previous = currentPlan;
+				const changed = previous === null || JSON.stringify(previous.sections) !== JSON.stringify(plan.sections);
+				await savePlan(plan);
+				if (!editor) return;
+				adoptPlan(plan);
+				pendingPlan = null;
+				closeEditor();
+				if (changed && previous) {
+					lastUndo = {
+						sections: previous.sections,
+						collapsed: previous.collapsed,
+						rules: previous.rules,
+						label: "Sections updated"
+					};
+					notifyMenu(pluginCtx, "Sections updated", true, {
+						label: "Undo",
+						run: performUndo,
+						failureLabel: "Could not undo the change"
+					});
+				}
+			} catch (error) {
+				if (!editor) return;
+				setStatus(error instanceof Error ? error.message : String(error), true);
+			} finally {
+				if (editor) {
+					editor.saving = false;
+					editor.saveButton.disabled = false;
+				}
+			}
+		}
+
+		async function resetEditor() {
+			if (!editor) return;
+			setStatus("Loading defaults…");
+			try {
+				const plan = await fetchDefaults();
+				if (!editor) return;
+				editor.draft = clonePlan(plan);
+				renderEditor();
+				setStatus("Defaults loaded. Save to apply them.");
+			} catch (error) {
+				if (!editor) return;
+				setStatus(error instanceof Error ? error.message : String(error), true);
+			}
+		}
+
+		function sectionOfWorkspace(workspaceId) {
+			if (!currentPlan) return null;
+			for (const section of currentPlan.sections) {
+				if (section.ids.includes(workspaceId)) return section;
+			}
+			return null;
+		}
+
+		function clearSidebarDropMarkers() {
+			for (const element of Array.from(document.querySelectorAll(".dsh-sidebar-drop-before, .dsh-sidebar-drop-after, .dsh-sidebar-drop-target"))) {
+				element.classList.remove("dsh-sidebar-drop-before", "dsh-sidebar-drop-after", "dsh-sidebar-drop-target");
+			}
+		}
+
+		function sidebarDropIntent(event) {
+			const target = event.target instanceof Element ? event.target : null;
+			if (!target) return null;
+			const header = target.closest(`[${HEADER_ATTR}]`);
+			if (header && boundList && boundList.parentElement?.contains(header)) {
+				const sectionId = header.dataset.section ?? "";
+				const section = currentPlan?.sections.find((item) => item.id === sectionId);
+				if (!section) return null;
+				const rect = header.getBoundingClientRect();
+				const before = event.clientY < rect.top + rect.height / 2;
+				return { type: "header", sectionId, index: before ? 0 : section.ids.length, before };
+			}
+			const row = target.closest('[data-row-key^="workspace:"]');
+			if (!row || !boundList || !boundList.contains(row)) return null;
+			if (row.getAttribute("data-row-key") === `workspace:${sidebarDrag.id}`) return null;
+			const rowId = (row.getAttribute("data-row-key") ?? "").slice("workspace:".length);
+			if (rowId === "") return null;
+			const section = sectionOfWorkspace(rowId);
+			const rect = row.getBoundingClientRect();
+			const before = event.clientY < rect.top + rect.height / 2;
+			let index = -1;
+			if (section) {
+				const position = section.ids.indexOf(rowId);
+				index = position + (before ? 0 : 1);
+			}
+			return { type: "row", sectionId: section ? section.id : null, index, before, rowId };
+		}
+
+		function commitSidebarSections(sections) {
+			if (!currentPlan) return Promise.resolve(false);
+			const before = JSON.stringify(currentPlan.sections);
+			const after = JSON.stringify(sections);
+			if (before === after) return Promise.resolve(true);
+			const previous = currentPlan;
+			const revision = ++planRevision;
+			const next = { version: 1, sections, collapsed: collapsedIds(), rules: currentPlan.rules ?? [] };
+			currentPlan = next;
+			writeCache(next);
+			schedule(0);
+			const attempt = planSaveChain.then(() => savePlan(next));
+			planSaveChain = attempt.catch(() => undefined);
+			return attempt.then(() => true).catch(() => {
+				if (revision === planRevision && currentPlan === next) {
+					currentPlan = previous;
+					setCollapsedFromPlan(previous);
+					writeCache(previous);
+					schedule(0);
+					console.warn("[workspace-studio] Could not save the workspace move.");
+				}
+				return false;
+			});
+		}
+
+		function performUndo() {
+			if (!lastUndo) return Promise.resolve(false);
+			const undo = lastUndo;
+			lastUndo = null;
+			if (Array.isArray(undo.collapsed)) applyCollapsedList(undo.collapsed);
+			if (Array.isArray(undo.rules) && currentPlan) currentPlan = { ...currentPlan, rules: undo.rules };
+			return commitSidebarSections(undo.sections).then((ok) => {
+				notifyMenu(pluginCtx, ok ? "Undone" : "Could not undo the change", ok);
+				return ok;
+			});
+		}
+
+		function commitPlanChange(sections, feedback = {}) {
+			if (!currentPlan) return Promise.resolve(false);
+			const previous = currentPlan;
+			if (JSON.stringify(previous.sections) === JSON.stringify(sections)) return Promise.resolve(true);
+			return commitSidebarSections(sections).then((ok) => {
+				if (!ok) {
+					notifyMenu(pluginCtx, feedback.failure ?? "Could not save the change", false);
+					return false;
+				}
+				if (feedback.success) {
+					lastUndo = {
+					sections: previous.sections,
+					collapsed: previous.collapsed,
+					rules: previous.rules,
+					label: feedback.success
+				};
+					notifyMenu(pluginCtx, feedback.success, true, {
+						label: "Undo",
+						run: performUndo,
+						failureLabel: feedback.undoFailure ?? "Could not undo the change"
+					});
+				}
+				return true;
+			});
+		}
+
+		function sectionsAfterWorkspaceMove(workspaceId, targetSectionId, targetIndex) {
+			if (!currentPlan) return null;
+			const source = sectionOfWorkspace(workspaceId);
+			const sections = currentPlan.sections.map((section) => ({
+				id: section.id,
+				name: section.name,
+				icon: section.icon ?? "",
+				color: section.color ?? "",
+				ids: section.ids.filter((id) => id !== workspaceId)
+			}));
+			if (targetSectionId === null) return sections;
+			const target = sections.find((section) => section.id === targetSectionId);
+			if (!target) return null;
+			let index = Number.isInteger(targetIndex) && targetIndex >= 0 ? targetIndex : target.ids.length;
+			if (source && source.id === target.id) {
+				const originalIndex = source.ids.indexOf(workspaceId);
+				if (originalIndex >= 0 && originalIndex < index) index -= 1;
+			}
+			index = Math.max(0, Math.min(index, target.ids.length));
+			target.ids.splice(index, 0, workspaceId);
+			return sections;
+		}
+
+		function applySidebarDrop(intent) {
+			if (!intent || !sidebarDrag.id || !currentPlan) return;
+			const targetIndex = intent.type === "header" ? (intent.before ? 0 : -1) : intent.index;
+			const sections = sectionsAfterWorkspaceMove(sidebarDrag.id, intent.sectionId, targetIndex);
+			if (!sections) return;
+			const title = workspaceMeta().get(sidebarDrag.id)?.title ?? "Workspace";
+			const name =
+				intent.sectionId === null
+					? "Unsorted"
+					: currentPlan.sections.find((section) => section.id === intent.sectionId)?.name ?? "section";
+			commitPlanChange(sections, {
+				success: `Moved ${title} to ${name}`,
+				failure: `Could not move ${title} to ${name}`
+			});
+		}
+
+		function notifyMenu(ctx, message, success, action) {
+			try {
+				ctx?.contextMenus?.notify?.(message, success, action);
+			} catch {
+				void 0;
+			}
+		}
+
+		function moveFromMenu(workspaceId, targetSectionId) {
+			if (!currentPlan) return;
+			const sections = sectionsAfterWorkspaceMove(workspaceId, targetSectionId, -1);
+			if (!sections) return;
+			const title = workspaceMeta().get(workspaceId)?.title ?? "Workspace";
+			const name =
+				targetSectionId === null
+					? "Unsorted"
+					: currentPlan.sections.find((section) => section.id === targetSectionId)?.name ?? "section";
+			commitPlanChange(sections, {
+				success: `Moved ${title} to ${name}`,
+				failure: `Could not move ${title} to ${name}`
+			});
+		}
+
+		function sidebarAutoScroll(event) {
+			const scroller = boundList?.closest('[class*="listArea"]');
+			if (!scroller) return;
+			const rect = scroller.getBoundingClientRect();
+			if (event.clientY < rect.top + 40) scroller.scrollTop -= 12;
+			else if (event.clientY > rect.bottom - 40) scroller.scrollTop += 12;
+		}
+
+		function onSidebarDragStart(event) {
+			if (editor || !currentPlan || !boundList) return;
+			const target = event.target instanceof Element ? event.target : null;
+			const row = target?.closest('[data-row-key^="workspace:"]');
+			if (!row || !boundList.contains(row)) return;
+			if (target.closest("button, input, select, a, [contenteditable='true']")) return;
+			const workspaceId = (row.getAttribute("data-row-key") ?? "").slice("workspace:".length);
+			if (workspaceId === "") return;
+			sidebarDrag.id = workspaceId;
+			row.classList.add("dsh-sidebar-dragging");
+			if (event.dataTransfer) {
+				event.dataTransfer.effectAllowed = "move";
+				try {
+					event.dataTransfer.setData("text/plain", workspaceId);
+				} catch {
+					void 0;
+				}
+			}
+		}
+
+		function onSidebarDragOver(event) {
+			if (!sidebarDrag.id) return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+			const intent = sidebarDropIntent(event);
+			clearSidebarDropMarkers();
+			if (!intent) return;
+			const target = event.target instanceof Element ? event.target : null;
+			if (!target) return;
+			if (intent.type === "header") {
+				const header = target.closest(`[${HEADER_ATTR}]`);
+				header?.classList.add("dsh-sidebar-drop-target");
+			} else {
+				const row = target.closest('[data-row-key^="workspace:"]');
+				if (row) row.classList.add(intent.before ? "dsh-sidebar-drop-before" : "dsh-sidebar-drop-after");
+			}
+			sidebarAutoScroll(event);
+		}
+
+		function onSidebarDrop(event) {
+			if (!sidebarDrag.id) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const intent = sidebarDropIntent(event);
+			clearSidebarDropMarkers();
+			if (intent) applySidebarDrop(intent);
+			onSidebarDragEnd();
+		}
+
+		function onUndoShortcut(event) {
+			if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+			if (typeof event.key !== "string" || event.key.toLowerCase() !== "z") return;
+			const target = event.target instanceof Element ? event.target : null;
+			if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+			if (!lastUndo) return;
+			event.preventDefault();
+			event.stopPropagation();
+			performUndo();
+		}
+
+		function onSidebarDragEnd() {
+			sidebarDrag.id = null;
+			clearSidebarDropMarkers();
+			for (const element of Array.from(document.querySelectorAll(".dsh-sidebar-dragging"))) {
+				element.classList.remove("dsh-sidebar-dragging");
+			}
+		}
+
+		function closeSectionMenu() {
+			const current = sectionPopover;
+			if (!current) return;
+			sectionPopover = null;
+			current.cleanup?.();
+			current.element.remove();
+			current.header?.removeAttribute("data-menu-open");
+			current.trigger?.setAttribute("aria-expanded", "false");
+		}
+
+		function openSectionMenu(header, sectionId, trigger) {
+			if (sectionPopover && sectionPopover.sectionId === sectionId) {
+				closeSectionMenu();
+				return;
+			}
+			closeSectionMenu();
+			if (!currentPlan) return;
+			const section = currentPlan.sections.find((item) => item.id === sectionId);
+			if (!section) return;
+			const index = currentPlan.sections.indexOf(section);
+			const allCollapsed = currentPlan.sections.every((item) => collapsed[item.id] === true);
+			const items = [
+				{ label: "Rename section…", run: () => beginRenameSection(header, sectionId) },
+				{ label: "Add workspace…", run: () => addWorkspaceToSection(sectionId) },
+				{ label: "Edit sections…", run: () => openEditor(trigger) },
+				{ label: "AI organizer…", run: () => openEditor(trigger, "ai") },
+				{ label: "Undo last change", disabled: lastUndo === null, run: () => performUndo() },
+				{ label: "Move section up", disabled: index === 0, run: () => shiftSection(sectionId, -1) },
+				{
+					label: "Move section down",
+					disabled: index === currentPlan.sections.length - 1,
+					run: () => shiftSection(sectionId, 1)
+				},
+				{
+					label: allCollapsed ? "Expand all sections" : "Collapse all sections",
+					separatorBefore: true,
+					run: () => toggleAllSections()
+				},
+				{ label: "Delete section", danger: true, separatorBefore: true, run: () => deleteSectionFromHeader(sectionId) }
+			];
+
+			const popover = document.createElement("div");
+			popover.className = "dsh-sections-popover";
+			popover.setAttribute("role", "menu");
+			popover.setAttribute("aria-label", `Actions for ${section.name}`);
+			const buttons = [];
+			for (const item of items) {
+				if (item.separatorBefore) popover.append(document.createElement("hr"));
+				const button = document.createElement("button");
+				button.type = "button";
+				button.setAttribute("role", "menuitem");
+				button.textContent = item.label;
+				if (item.danger) button.className = "dsh-danger";
+				if (item.disabled) button.disabled = true;
+				button.addEventListener("click", (event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					closeSectionMenu();
+					item.run();
+				});
+				popover.append(button);
+				buttons.push(button);
+			}
+			popover.addEventListener("keydown", (event) => {
+				if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+				event.preventDefault();
+				const enabled = Array.from(popover.querySelectorAll("button:not(:disabled)"));
+				if (enabled.length === 0) return;
+				const at = enabled.indexOf(document.activeElement);
+				const next = enabled[(at + (event.key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length];
+				next?.focus();
+			});
+			popover.style.visibility = "hidden";
+			document.body.append(popover);
+			const triggerRect = trigger.getBoundingClientRect();
+			const box = popover.getBoundingClientRect();
+			let left = Math.min(triggerRect.right - box.width, window.innerWidth - 8);
+			left = Math.max(8, left);
+			let top = triggerRect.bottom + 4;
+			if (top + box.height > window.innerHeight - 8) top = Math.max(8, triggerRect.top - box.height - 4);
+			popover.style.left = `${left}px`;
+			popover.style.top = `${top}px`;
+			popover.style.visibility = "";
+
+			const onPointerDown = (event) => {
+				if (popover.contains(event.target) || trigger.contains(event.target)) return;
+				closeSectionMenu();
+			};
+			const onKeyDown = (event) => {
+				if (event.key !== "Escape") return;
+				event.preventDefault();
+				closeSectionMenu();
+				trigger.focus();
+			};
+			const onReflow = () => closeSectionMenu();
+			document.addEventListener("pointerdown", onPointerDown, true);
+			document.addEventListener("keydown", onKeyDown, true);
+			window.addEventListener("resize", onReflow);
+			window.addEventListener("scroll", onReflow, true);
+			const cleanup = () => {
+				document.removeEventListener("pointerdown", onPointerDown, true);
+				document.removeEventListener("keydown", onKeyDown, true);
+				window.removeEventListener("resize", onReflow);
+				window.removeEventListener("scroll", onReflow, true);
+			};
+
+			header.dataset.menuOpen = "true";
+			trigger.setAttribute("aria-expanded", "true");
+			sectionPopover = { sectionId, header, trigger, element: popover, cleanup };
+			const first = buttons.find((button) => !button.disabled);
+			first?.focus();
+		}
+
+		function beginRenameSection(header, sectionId) {
+			const section = currentPlan?.sections.find((item) => item.id === sectionId);
+			const name = header.querySelector(".dsh-sections-name");
+			if (!section || !name || header.querySelector(".dsh-sections-rename")) return;
+			const original = section.name;
+			const input = document.createElement("input");
+			input.className = "dsh-sections-rename";
+			input.value = original;
+			input.setAttribute("aria-label", "Section name");
+			name.style.display = "none";
+			name.after(input);
+			let done = false;
+			const finish = (commit) => {
+				if (done) return;
+				done = true;
+				const value = input.value.trim();
+				input.remove();
+				name.style.display = "";
+				if (!commit) {
+					name.textContent = original;
+					return;
+				}
+				if (value === "") {
+					name.textContent = original;
+					notifyMenu(pluginCtx, "Section name cannot be empty", false);
+					return;
+				}
+				if (value === original) return;
+				name.textContent = value;
+				if (!currentPlan) return;
+				const sections = currentPlan.sections.map((item) =>
+					item.id === sectionId ? { id: item.id, name: value, ids: [...item.ids] } : { ...item, ids: [...item.ids] }
+				);
+				commitPlanChange(sections, {
+					success: `Renamed to “${value}”`,
+					failure: "Could not rename the section"
+				});
+			};
+			input.addEventListener("keydown", (event) => {
+				event.stopPropagation();
+				if (event.key === "Enter") {
+					event.preventDefault();
+					finish(true);
+				} else if (event.key === "Escape") {
+					event.preventDefault();
+					finish(false);
+				}
+			});
+			input.addEventListener("click", (event) => event.stopPropagation());
+			input.addEventListener("blur", () => finish(true));
+			input.focus();
+			input.select();
+		}
+
+		function shiftSection(sectionId, delta) {
+			if (!currentPlan) return;
+			const sections = currentPlan.sections.map((item) => ({ ...item, ids: [...item.ids] }));
+			const index = sections.findIndex((item) => item.id === sectionId);
+			const next = index + delta;
+			if (index < 0 || next < 0 || next >= sections.length) return;
+			const [section] = sections.splice(index, 1);
+			sections.splice(next, 0, section);
+			commitPlanChange(sections, {
+				success: `Moved “${section.name}”`,
+				failure: "Could not move the section"
+			});
+		}
+
+		function deleteSectionFromHeader(sectionId) {
+			if (!currentPlan) return;
+			const section = currentPlan.sections.find((item) => item.id === sectionId);
+			if (!section) return;
+			const sections = currentPlan.sections
+				.filter((item) => item.id !== sectionId)
+				.map((item) => ({ ...item, ids: [...item.ids] }));
+			commitPlanChange(sections, {
+				success: `Deleted “${section.name}”`,
+				failure: "Could not delete the section",
+				undoFailure: "Could not restore the section"
+			});
+		}
+
+		function toggleAllSections() {
+			if (!currentPlan) return;
+			const allCollapsed = currentPlan.sections.every((item) => collapsed[item.id] === true);
+			for (const section of currentPlan.sections) collapsed[section.id] = !allCollapsed;
+			persistCollapsed();
+			const list = findList();
+			if (list) refreshVisibility(buildPlan(list));
+		}
+
+		async function addWorkspaceToSection(sectionId) {
+			const ctx = pluginCtx;
+			const uiWorkspace = ctx?.get?.("uiWorkspace");
+			const workspaces = ctx?.get?.("workspaces");
+			if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function" || !workspaces || typeof workspaces.create !== "function") {
+				notifyMenu(ctx, "Creating a workspace is unavailable here.", false);
+				return;
+			}
+			let path;
+			try {
+				path = await uiWorkspace.pickDirectory();
+			} catch {
+				notifyMenu(ctx, "The folder picker could not be opened.", false);
+				return;
+			}
+			if (typeof path !== "string" || path === "") return;
+			let workspace;
+			try {
+				workspace = await workspaces.create({ path });
+			} catch {
+				notifyMenu(ctx, "The folder could not be added as a workspace.", false);
+				return;
+			}
+			const workspaceId = workspace?.workspaceId;
+			if (typeof workspaceId !== "string" || workspaceId === "") {
+				notifyMenu(ctx, "The folder could not be added as a workspace.", false);
+				return;
+			}
+			if (!currentPlan) return;
+			const targetName = currentPlan.sections.find((item) => item.id === sectionId)?.name ?? "section";
+			const sections = currentPlan.sections.map((item) => ({
+				id: item.id,
+				name: item.name,
+				ids: item.ids.filter((id) => id !== workspaceId)
+			}));
+			const target = sections.find((item) => item.id === sectionId);
+			if (!target) return;
+			target.ids.push(workspaceId);
+			await commitPlanChange(sections, {
+				success: `Workspace added to ${targetName}`,
+				failure: `Could not add the workspace to ${targetName}`
+			});
+		}
+
+		function installForkChipListener() {
+			const handler = (event) => {
+				let target = event.target instanceof Element ? event.target.closest(".dsh-fork-chip") : null;
+				if (!target) {
+					// Other sidebar plugins paint transparent hover controls over the row
+					// (dsws-park and friends), so the chip never becomes the click target.
+					// Fall back to the chip's own box for the pointer position.
+					for (const candidate of document.querySelectorAll(".dsh-fork-chip")) {
+						const box = candidate.getBoundingClientRect();
+						if (box.width === 0 || box.height === 0) continue;
+						if (event.clientX < box.left || event.clientX > box.right) continue;
+						if (event.clientY < box.top || event.clientY > box.bottom) continue;
+						target = candidate;
+						break;
+					}
+				}
+				if (!target) return;
+				const parentId = target.dataset?.forkParent;
+				if (!parentId) return;
+				event.preventDefault();
+				event.stopPropagation();
+				toggleForkCollapse(parentId);
+			};
+			document.addEventListener("click", handler, true);
+			return () => document.removeEventListener("click", handler, true);
+		}
+
+		function start(ctx) {
+			const disposeForkChipListener = installForkChipListener();
+			pluginCtx = ctx ?? null;
+			ensureStyle();
+			currentPlan = readCache();
+			if (currentPlan) setCollapsedFromPlan(currentPlan);
+			observer = new MutationObserver(() => {
+				if (!applying) schedule();
+			});
+			observer.observe(document.body, { childList: true, subtree: true });
+			document.addEventListener("dragstart", onSidebarDragStart, true);
+			document.addEventListener("dragover", onSidebarDragOver, true);
+			document.addEventListener("drop", onSidebarDrop, true);
+			document.addEventListener("dragend", onSidebarDragEnd, true);
+			document.addEventListener("keydown", onUndoShortcut, true);
+			schedule(0);
+			const interval = window.setInterval(() => schedule(0), FALLBACK_INTERVAL);
+			const planSync = window.setInterval(syncPlanFromServer, PLAN_SYNC_MS);
+			const organizerRefresh = window.setInterval(() => {
+				if (editor !== null && editor.tab === "ai" && !editor.organizerRunning && !editor.organizerLoading) {
+					refreshOrganizerData();
+				}
+			}, ORGANIZER_REFRESH_MS);
+			loadInitialPlan();
+			return () => {
+				disposed = true;
+				window.clearInterval(interval);
+				window.clearInterval(planSync);
+				window.clearInterval(organizerRefresh);
+				if (applyTimer !== 0) window.clearTimeout(applyTimer);
+				if (retryTimer !== 0) window.clearTimeout(retryTimer);
+				applyTimer = 0;
+				retryTimer = 0;
+				observer?.disconnect();
+				observer = null;
+				document.removeEventListener("dragstart", onSidebarDragStart, true);
+				document.removeEventListener("dragover", onSidebarDragOver, true);
+				document.removeEventListener("drop", onSidebarDrop, true);
+				document.removeEventListener("dragend", onSidebarDragEnd, true);
+				document.removeEventListener("keydown", onUndoShortcut, true);
+				disposeForkChipListener();
+				const list = boundList ?? findList();
+				if (list) {
+					removeHeaders(list);
+					for (const group of collect(list)) setGroupVisible(group, true);
+				}
+				boundList = null;
+				currentPlan = null;
+				editButton?.remove();
+				editButton = null;
+				if (editor) closeEditor();
+				if (styleAdded) {
+					document.getElementById(STYLE_ID)?.remove();
+					styleAdded = false;
+				}
+			};
+		}
+
+		const inject = ["contextMenus", "uiWorkspace", "workspaces"];
+
+		function apply(ctx) {
+			if (typeof document === "undefined") return;
+			const cleanup = start(ctx);
+			if (ctx && typeof ctx.effect === "function") {
+				ctx.effect(() => cleanup, "workspace-studio: workspace sections");
+				ctx.effect(() => installForkHook(ctx), "workspace-studio: fork hook");
+			}
+			if (ctx && ctx.contextMenus && typeof ctx.contextMenus.register === "function") {
+				ctx.effect(
+					() =>
+						ctx.contextMenus.register({
+							id: "workspace-studio.section-move",
+							target: "workspace",
+							order: 250,
+							resolve: (target) => {
+								if (!currentPlan) return [];
+								const workspaceId = String(target?.workspaceId ?? "");
+								if (workspaceId === "") return [];
+								const source = sectionOfWorkspace(workspaceId);
+								const children = currentPlan.sections.map((section) => ({
+									id: `section:${section.id}`,
+									label: sectionOptionLabel(section),
+									disabled: source?.id === section.id,
+									run: () => moveFromMenu(workspaceId, section.id)
+								}));
+								children.push({
+									id: "section:unsorted",
+									label: "Unsorted",
+									separatorBefore: true,
+									disabled: source === null,
+									run: () => moveFromMenu(workspaceId, null)
+								});
+								return [
+									{
+										id: "move",
+										label: "Move to section",
+										children
+									}
+								];
+							}
+						}),
+					"workspace-studio: move-to-section menu"
+				);
+			}
+		}
+
+		return { inject, apply };
+	}
+
+    const moves = createMoves(require)
+    const sections = createSections()
+
+    return {
+      inject: [...new Set([...moves.inject, ...sections.inject])],
+      apply(ctx) {
+        try {
+          moves.apply(ctx)
+        } catch (error) {
+          console.error('workspace-studio: moves UI failed', error)
+        }
+        try {
+          sections.apply(ctx)
+        } catch (error) {
+          console.error('workspace-studio: sections UI failed', error)
+        }
       },
     }
   },

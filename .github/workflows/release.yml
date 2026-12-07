@@ -75,7 +75,7 @@ jobs:
         run: |
           version="$(node -p "require('./package.json').version")"
           for attempt in {1..40}; do
-            published="$(npm view "dsh-move-to-workspace@${version}" version 2>/dev/null || true)"
+            published="$(npm view "dsh-workspace-studio@${version}" version 2>/dev/null || true)"
             if [ "$published" = "$version" ]; then
               echo "Verified npm version ${version}"
               exit 0
