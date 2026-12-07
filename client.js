@@ -1592,13 +1592,21 @@ window.__ModuleLoader__.load({
 		const ENDPOINT = "/api/workspace-studio/sections";
 		const HEADER_ATTR = "data-dsh-sections-header";
 		const STYLE_ID = "workspace-studio-styles";
-		const COLLAPSE_KEY = "dsh.sidebar-sections.collapsed.v1";
-		const CACHE_KEY = "dsh.sidebar-sections.plan.v1";
-		const BRANCH_KEY = "dsh.sidebar-sections.branches.v1";
-		const BRANCH_PARENT_KEY = "dsh.sidebar-sections.branch-parents.v1";
+		/*
+		 * Browser storage namespace. The pre-merge sidebar plugin wrote
+		 * `dsh.sidebar-sections.*`; each read falls back to the old key once and
+		 * rewrites it under the current namespace, so an upgrade keeps the
+		 * remembered collapse state without leaving two namespaces behind.
+		 */
+		const STORAGE_PREFIX = "dsh.workspace-studio.";
+		const LEGACY_STORAGE_PREFIX = "dsh.sidebar-sections.";
+		const COLLAPSE_KEY = STORAGE_PREFIX + "collapsed.v1";
+		const CACHE_KEY = STORAGE_PREFIX + "plan.v1";
+		const BRANCH_KEY = STORAGE_PREFIX + "branches.v1";
+		const BRANCH_PARENT_KEY = STORAGE_PREFIX + "branch-parents.v1";
 		const FORK_HOOK = Symbol("workspace-studio.fork-hook");
 		const FORK_DESIGN = "B";
-		const FORK_COLLAPSE_KEY = "dsh.sidebar-sections.forks-collapsed.v1";
+		const FORK_COLLAPSE_KEY = STORAGE_PREFIX + "forks-collapsed.v1";
 		const FORK_ICON =
 			'<svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="M6 3.1v1.9c0 1.5-1.5 2.2-3 2.6M6 5c0 1.5 1.5 2.2 3 2.6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/><circle cx="6" cy="1.9" r="1.25" fill="currentColor"/><circle cx="3" cy="9.1" r="1.25" fill="currentColor"/><circle cx="9" cy="9.1" r="1.25" fill="currentColor"/></svg>';
 		const BRANCH_ENDPOINT = "/api/workspace-studio/branch";
@@ -1838,9 +1846,25 @@ window.__ModuleLoader__.load({
 		let serverRevision = null;
 		let pendingPlan = null;
 
+		/** Read a browser-persisted value, importing the pre-merge key once. */
+		function readStored(key) {
+			try {
+				const current = window.localStorage.getItem(key);
+				if (current !== null) return current;
+				const previousKey = LEGACY_STORAGE_PREFIX + key.slice(STORAGE_PREFIX.length);
+				const previous = window.localStorage.getItem(previousKey);
+				if (previous === null) return null;
+				window.localStorage.setItem(key, previous);
+				window.localStorage.removeItem(previousKey);
+				return previous;
+			} catch {
+				return null;
+			}
+		}
+
 		function readCollapsed() {
 			try {
-				const raw = window.localStorage.getItem(COLLAPSE_KEY);
+				const raw = readStored(COLLAPSE_KEY);
 				const parsed = raw === null ? null : JSON.parse(raw);
 				return parsed && typeof parsed === "object" ? parsed : {};
 			} catch {
@@ -1858,7 +1882,7 @@ window.__ModuleLoader__.load({
 
 		function readBranchIds() {
 			try {
-				const parsed = JSON.parse(window.localStorage.getItem(BRANCH_KEY) ?? "[]");
+				const parsed = JSON.parse(readStored(BRANCH_KEY) ?? "[]");
 				return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
 			} catch {
 				return new Set();
@@ -1875,7 +1899,7 @@ window.__ModuleLoader__.load({
 
 		function readBranchParents() {
 			try {
-				const parsed = JSON.parse(window.localStorage.getItem(BRANCH_PARENT_KEY) ?? "{}");
+				const parsed = JSON.parse(readStored(BRANCH_PARENT_KEY) ?? "{}");
 				if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
 				return Object.fromEntries(
 					Object.entries(parsed).filter(([child, parent]) => typeof child === "string" && typeof parent === "string")
@@ -1989,7 +2013,7 @@ window.__ModuleLoader__.load({
 
 		function readCache() {
 			try {
-				const raw = window.localStorage.getItem(CACHE_KEY);
+				const raw = readStored(CACHE_KEY);
 				if (raw === null) return null;
 				return normalizePlan(JSON.parse(raw));
 			} catch {
@@ -2298,7 +2322,7 @@ window.__ModuleLoader__.load({
 
 		function readForkCollapsed() {
 			try {
-				const parsed = JSON.parse(window.localStorage.getItem(FORK_COLLAPSE_KEY) ?? "[]");
+				const parsed = JSON.parse(readStored(FORK_COLLAPSE_KEY) ?? "[]");
 				return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
 			} catch {
 				return new Set();

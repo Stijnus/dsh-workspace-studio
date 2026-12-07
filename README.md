@@ -204,9 +204,12 @@ There is no undo.
 This package is the merged successor to `dsh-move-to-workspace` and the private
 `dsh-sidebar-sections` plugin. The GitHub repository was renamed in place, so
 stars, issues and history are preserved. Install `dsh-workspace-studio` and
-remove the old plugin; a previous `dsh-sidebar-sections` profile plan is copied
-into `plugin-data/dsh-workspace-studio/` on first run. The old npm package
-(`dsh-move-to-workspace`) will receive a final deprecation notice pointing here.
+remove the old plugin: the retired package's profile directory
+(`plugin-data/dsh-sidebar-sections/`) is no longer read. Browser-local collapse,
+branch and plan state is imported once from the former
+`dsh.sidebar-sections.*` keys and rewritten under `dsh.workspace-studio.*`. The
+old npm package (`dsh-move-to-workspace`) will receive a final deprecation notice
+pointing here.
 
 ## Development
 

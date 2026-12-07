@@ -116,8 +116,8 @@ their section membership therefore follows that Workspace. The plugin wraps
 `uiWorkspace.forkSession`, receives the exact child id, stores
 `child -> parent`, and calls `workspaces.insertSessionBefore` to place the child
 immediately after the parent (and after earlier siblings). The link is stored
-in `dsh.sidebar-sections.branch-parents.v1`; branch ids are stored in
-`dsh.sidebar-sections.branches.v1`, so renames do not break the tree. A
+in `dsh.workspace-studio.branch-parents.v1`; branch ids are stored in
+`dsh.workspace-studio.branches.v1`, so renames do not break the tree. A
 title-based fallback runs only for branches that predate the hook. The header
 badge sums branch ids currently in each section's workspaces; the indentation
 and tree line are CSS on the workspace-group session rows.
@@ -313,8 +313,9 @@ described under **Endpoints** below.
 - Collapsed sections: saved with the live plan. Header toggles are serialized
   through the same save queue as section moves; a failed save keeps the local
   view and reports the error. `localStorage` key
-  `dsh.sidebar-sections.collapsed.v1` remains as a migration/fallback mirror.
-- Last applied plan: `localStorage` key `dsh.sidebar-sections.plan.v1`, used for
+  `dsh.workspace-studio.collapsed.v1` mirrors the collapsed ids for the first
+  paint.
+- Last applied plan: `localStorage` key `dsh.workspace-studio.plan.v1`, used for
   the first paint while the host plan loads.
 - Organizer settings: `<profile>/plugin-data/dsh-workspace-studio/organizer.json`
   (`enabled`, `intervalMinutes`, `protectPinned`, install/run instants, last

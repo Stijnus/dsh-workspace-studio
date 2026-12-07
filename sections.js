@@ -28,8 +28,6 @@ const MAX_BODY_BYTES = 256 * 1024;
 const MAX_ORGANIZER_SETTINGS_BYTES = 64 * 1024;
 const MAX_ORGANIZER_LOG_BYTES = 2 * 1024 * 1024;
 const DATA_DIR = "dsh-workspace-studio";
-const LEGACY_DATA_DIR = "dsh-sidebar-sections";
-const DATA_FILES = ["sections.json", "branches.json", "organizer.json", "organizer-log.json"];
 
 /**
  * Host half of dsh-workspace-studio (sidebar sections).
@@ -63,29 +61,6 @@ function dataDirectory(ctx) {
 
 function dataPath(ctx, file) {
   return join(dataDirectory(ctx), file);
-}
-
-/** Copy the private plugin's profile data into the merged package's data dir once. */
-function migrateLegacyData(ctx) {
-  try {
-    const previous = join(resolveProfileDir(ctx), "plugin-data", LEGACY_DATA_DIR);
-    if (!existsSync(previous)) return;
-    const next = dataDirectory(ctx);
-    mkdirSync(next, { recursive: true });
-    for (const file of DATA_FILES) {
-      const from = join(previous, file);
-      const to = join(next, file);
-      if (existsSync(from) && !existsSync(to)) {
-        try {
-          copyFileSync(from, to);
-        } catch {
-          void 0;
-        }
-      }
-    }
-  } catch {
-    void 0;
-  }
 }
 
 function storePath(ctx) {
@@ -816,7 +791,6 @@ function organizerJson(response, status, body) {
 }
 
 export function apply(ctx) {
-  migrateLegacyData(ctx);
   const runtime = { running: false, startedAt: 0 };
   ctx.effect(() => {
     const webServer = ctx.get("webServer");
