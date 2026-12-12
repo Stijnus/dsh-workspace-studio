@@ -51,7 +51,8 @@ npm trust github dsh-workspace-studio \
 ## Branch protection
 
 `main` is protected: every change goes through a pull request, the `test`
-workflow must pass, and the branch must be up to date before merging. Force
+workflow and the `CodeQL` check must pass, and the branch must be up to date
+before merging. Force
 pushes and deletion are blocked, and the rule applies to administrators too.
 Tags are not protected, so pushing a `v*` tag still starts the release
 workflows.
