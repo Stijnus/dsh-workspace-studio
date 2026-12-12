@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-12
+
+### Changed
+
+- Retired the last `dsh-sidebar-sections` compatibility layer. The host no
+  longer imports `plugin-data/dsh-sidebar-sections/`, and the browser moves its
+  state to the `dsh.workspace-studio.*` `localStorage` namespace, importing the
+  former keys once on first read so remembered collapse, branch and cached-plan
+  state survives the rename.
+- `dsh-workspace-studio` is now the only implementation of sidebar sections,
+  the branch rail and the AI organizer; the standalone plugin is deleted.
+
 ### Fixed
 
 - Organizer **Undo** only restores a pass while the live plan still equals that
@@ -49,16 +61,6 @@
   an empty snapshot used to prune every branch id and persist the empty tree.
 - The design B fork caret reserves its box instead of toggling `display`, so
   hovering a chip cannot shift the conversation title beside it.
-
-### Changed
-
-- Retired the last `dsh-sidebar-sections` compatibility layer. The host no
-  longer imports `plugin-data/dsh-sidebar-sections/`, and the browser moves its
-  state to the `dsh.workspace-studio.*` `localStorage` namespace, importing the
-  former keys once on first read so remembered collapse, branch and cached-plan
-  state survives the rename.
-- `dsh-workspace-studio` is now the only implementation of sidebar sections,
-  the branch rail and the AI organizer; the standalone plugin is deleted.
 
 ## 0.3.0 — 2026-12-07
 
