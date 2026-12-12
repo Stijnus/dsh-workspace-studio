@@ -671,8 +671,25 @@ function sectionName(value) {
 }
 
 function sectionIcon(value) {
-  const icon = truncated(value, MAX_SECTION_ICON);
+  const icon = truncatedCodePoints(value, MAX_SECTION_ICON);
   return icon.replaceAll("\n", "").replaceAll("\r", "");
+}
+
+/**
+ * Truncate by whole code points within a UTF-16 budget. A plain `slice` can cut
+ * an emoji in half and leave a lone surrogate, which renders as `�`.
+ * @param {unknown} value - candidate text.
+ * @param {number} limit - maximum UTF-16 units to keep.
+ * @returns {string} the trimmed prefix.
+ */
+function truncatedCodePoints(value, limit) {
+  if (typeof value !== "string") return "";
+  let out = "";
+  for (const character of value.trim()) {
+    if (out.length + character.length > limit) break;
+    out += character;
+  }
+  return out;
 }
 
 function sectionColor(value) {

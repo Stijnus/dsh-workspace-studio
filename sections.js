@@ -26,7 +26,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const defaultsFile = join(here, "sections.json");
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_ORGANIZER_SETTINGS_BYTES = 64 * 1024;
-const MAX_ORGANIZER_LOG_BYTES = 2 * 1024 * 1024;
+/*
+ * Read cap for the change log. The log holds at most 40 entries, each carrying
+ * two plan snapshots, so a legitimate file is easily larger than the old 2 MB
+ * bound; reading it as "missing" made the next pass discard the whole history
+ * (and every undo snapshot with it). Keep a generous ceiling and warn instead.
+ */
+const MAX_ORGANIZER_LOG_BYTES = 32 * 1024 * 1024;
 const DATA_DIR = "dsh-workspace-studio";
 
 /**
@@ -173,6 +179,7 @@ function writeStoredDocument(ctx, document) {
       }
     }
     renameSync(temporary, path);
+    bumpRevision();
   } catch (error) {
     try {
       if (existsSync(temporary)) unlinkSync(temporary);
@@ -281,7 +288,21 @@ function readOrganizerConfig(ctx) {
   const path = organizerSettingsPath(ctx);
   const stored = readJsonFile(path, MAX_ORGANIZER_SETTINGS_BYTES);
   const config = normalizeOrganizerConfig(stored);
-  if (stored === null) writeJsonFile(path, config);
+  /*
+   * Create the file only when it is genuinely absent. A parse error or an
+   * oversized file also reads as null, and overwriting it with defaults threw
+   * away the user's enabled/interval/protectPinned settings without a trace.
+   */
+  if (stored === null) {
+    if (!existsSync(path)) writeJsonFile(path, config);
+    else {
+      try {
+        ctx.logger?.warn?.("workspace-studio: organizer.json could not be read; keeping the file untouched.");
+      } catch {
+        void 0;
+      }
+    }
+  }
   return config;
 }
 
@@ -290,20 +311,55 @@ function writeOrganizerConfig(ctx, config) {
 }
 
 function readOrganizerLog(ctx) {
-  return normalizeOrganizerLog(readJsonFile(organizerLogPath(ctx), MAX_ORGANIZER_LOG_BYTES));
+  const path = organizerLogPath(ctx);
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return normalizeOrganizerLog(null);
+  }
+  if (text.length > MAX_ORGANIZER_LOG_BYTES) {
+    /*
+     * Do not treat an oversized log as an empty one: the next pass would then
+     * rewrite it and lose every entry. Surface it and keep the file as it is.
+     */
+    try {
+      ctx.logger?.warn?.("workspace-studio: the organizer log exceeds the read limit; the history was not loaded.");
+    } catch {
+      void 0;
+    }
+    return normalizeOrganizerLog(null);
+  }
+  try {
+    return normalizeOrganizerLog(JSON.parse(text));
+  } catch {
+    return normalizeOrganizerLog(null);
+  }
 }
 
 function writeOrganizerLog(ctx, log) {
   writeJsonFile(organizerLogPath(ctx), log);
 }
 
+/*
+ * Monotonic write counter folded into the plan revision. File mtime has a
+ * coarse granularity, so two saves inside the same tick with the same byte
+ * length would otherwise produce an identical revision and let a stale client
+ * overwrite a fresh plan.
+ */
+let revisionSerial = 0;
+
+function bumpRevision() {
+  revisionSerial += 1;
+}
+
 /** Cheap change token for the client: the profile plan file's identity. */
 function planRevision(ctx) {
   try {
     const stats = statSync(storePath(ctx));
-    return `${stats.mtimeMs}-${stats.size}`;
+    return `${stats.mtimeMs}-${stats.size}-${revisionSerial}`;
   } catch {
-    return "defaults";
+    return `defaults-${revisionSerial}`;
   }
 }
 
@@ -524,7 +580,27 @@ async function runOrganizerPass(ctx, runtime, trigger) {
       after: nextPlan,
       undoneAt: null
     };
-    writeOrganizerLog(ctx, appendOrganizerEntry(readOrganizerLog(ctx), entry));
+    /*
+     * The plan and its change log must agree: the log is what makes the pass
+     * undoable. If the log cannot be written, put the previous plan back so the
+     * sidebar never changes without a record the user (and Undo) can see.
+     */
+    try {
+      writeOrganizerLog(ctx, appendOrganizerEntry(readOrganizerLog(ctx), entry));
+    } catch (logError) {
+      try {
+        writeStoredDocument(ctx, plan);
+      } catch (restoreError) {
+        throw new Error(
+          "The organizer changed the sections but could not record the change, and restoring the previous plan failed: " +
+            errorMessage(restoreError)
+        );
+      }
+      throw new Error(
+        "The organizer changed the sections but could not record the change, so the previous plan was restored: " +
+          errorMessage(logError)
+      );
+    }
     saveOrganizerOutcome(
       ctx,
       {
@@ -558,6 +634,27 @@ async function runOrganizerPass(ctx, runtime, trigger) {
   }
 }
 
+/**
+ * Key-order-independent form of a normalized plan. Snapshots and normalized
+ * documents carry the same fields in different orders, so a plain JSON string
+ * would report a false difference.
+ * @param {{sections: Array<object>, collapsed: Array<string>, rules?: Array<object>}} document
+ * @returns {string} canonical serialization.
+ */
+function canonicalPlan(document) {
+  return JSON.stringify({
+    sections: document.sections.map((section) => [
+      section.id,
+      section.name,
+      section.icon ?? "",
+      (section.color ?? "").toLowerCase(),
+      section.ids
+    ]),
+    collapsed: document.collapsed ?? [],
+    rules: (document.rules ?? []).map((rule) => [rule.id, rule.pattern, rule.sectionId])
+  });
+}
+
 /** Restore the plan snapshot taken before one logged pass. */
 function undoOrganizerEntry(ctx, entryId) {
   const log = readOrganizerLog(ctx);
@@ -570,6 +667,30 @@ function undoOrganizerEntry(ctx, entryId) {
     plan = normalizeDocument(entry.before);
   } catch {
     return { status: 422, error: "The saved state for that change cannot be restored." };
+  }
+  /*
+   * Undo restores a whole snapshot. If the live plan no longer matches what
+   * that pass produced, something else changed it afterwards — a later pass, a
+   * section edit, a move — and restoring would silently throw those changes
+   * away. Only an entry whose result is still the current plan may be undone.
+   */
+  let current = null;
+  let expected = null;
+  try {
+    current = normalizeDocument(readStoredDocument(ctx) ?? defaultDocument());
+  } catch {
+    current = null;
+  }
+  try {
+    expected = normalizeDocument(entry.after);
+  } catch {
+    expected = null;
+  }
+  if (current === null || expected === null || canonicalPlan(current) !== canonicalPlan(expected)) {
+    return {
+      status: 409,
+      error: "The sections changed after that pass, so undoing it would discard newer changes."
+    };
   }
   writeStoredDocument(ctx, plan);
   log.entries[index] = { ...entry, undoneAt: new Date().toISOString() };
@@ -814,7 +935,7 @@ export function apply(ctx) {
         try {
           if (request.method === "GET" || request.method === "HEAD") {
             if (url.searchParams.get("defaults") === "1") {
-              json(response, 200, { ...defaultDocument(), source: "defaults" });
+              json(response, 200, { ...defaultDocument(), source: "defaults", revision: planRevision(ctx) });
               return;
             }
             if (url.searchParams.get("meta") === "1") {
@@ -822,7 +943,9 @@ export function apply(ctx) {
               return;
             }
             const stored = readStoredDocument(ctx);
-            json(response, 200, stored ? { ...stored, source: "store" } : { ...defaultDocument(), source: "defaults" });
+            json(response, 200, stored
+              ? { ...stored, source: "store", revision: planRevision(ctx) }
+              : { ...defaultDocument(), source: "defaults", revision: planRevision(ctx) });
             return;
           }
           if (request.method === "POST" || request.method === "PUT") {
@@ -839,9 +962,26 @@ export function apply(ctx) {
               return;
             }
             const normalized = normalizeDocument(parsed);
+            /*
+             * The whole document is replaced, so a client that loaded before
+             * another window saved would silently drop that window's edits.
+             * When the client states the revision it edited from, refuse the
+             * write if the stored plan has moved on.
+             */
+            const expectedRevision = url.searchParams.get("revision");
+            const currentRevision = planRevision(ctx);
+            if (expectedRevision !== null && expectedRevision !== currentRevision) {
+              json(response, 409, {
+                error: "The sections changed since this page loaded. Reload the sidebar and try again.",
+                code: "stale-revision",
+                revision: currentRevision
+              });
+              return;
+            }
             writeStoredDocument(ctx, normalized);
             json(response, 200, {
               ok: true,
+              revision: planRevision(ctx),
               sections: normalized.sections.length,
               collapsed: normalized.collapsed.length,
               rules: normalized.rules.length
@@ -852,10 +992,12 @@ export function apply(ctx) {
             const path = storePath(ctx);
             try {
               if (existsSync(path)) unlinkSync(path);
-            } catch {
-              void 0;
+            } catch (error) {
+              json(response, 500, { error: "The stored sections could not be removed: " + errorMessage(error) });
+              return;
             }
-            json(response, 200, { ok: true, ...defaultDocument() });
+            bumpRevision();
+            json(response, 200, { ok: true, revision: planRevision(ctx), ...defaultDocument() });
             return;
           }
           response.writeHead(405);
@@ -971,13 +1113,13 @@ export function apply(ctx) {
           if (nextId === childId) {
             branches[childId] = parentId;
             writeBranches(ctx, branches);
-            json(response, 200, { ok: true, workspaceId: workspace.workspaceId, unchanged: true });
+            json(response, 200, { ok: true, workspaceId: workspace.id, unchanged: true });
             return;
           }
           await workspace.insertSessionBefore(childId, nextId);
           branches[childId] = parentId;
           writeBranches(ctx, branches);
-          json(response, 200, { ok: true, workspaceId: workspace.workspaceId });
+          json(response, 200, { ok: true, workspaceId: workspace.id });
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           const status = /too large/i.test(message) ? 413 : 400;

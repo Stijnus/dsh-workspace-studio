@@ -1655,8 +1655,9 @@ window.__ModuleLoader__.load({
 [data-dsh-fork-design="B"] [data-dsh-fork-child][data-dsh-fork-last]::before{bottom:50%}
 [data-dsh-fork-design="B"] [data-dsh-fork-child]::after{content:"";position:absolute;left:-11.5px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:rgba(124,92,255,.62);pointer-events:none}
 [data-dsh-fork-design="B"] [data-dsh-fork-child] .dsh-branch-badge{display:none}
-[data-dsh-fork-design="B"] .dsh-fork-chip .dsh-fork-caret{display:none}
-[data-dsh-fork-design="B"] .dsh-fork-chip:hover .dsh-fork-caret,[data-dsh-fork-design="B"] .dsh-fork-chip:focus-visible .dsh-fork-caret{display:inline}
+/* Reserve the caret's box so hovering the chip cannot reflow the title beside it. */
+[data-dsh-fork-design="B"] .dsh-fork-chip .dsh-fork-caret{visibility:hidden;opacity:0;transition:opacity .12s ease}
+[data-dsh-fork-design="B"] .dsh-fork-chip:hover .dsh-fork-caret,[data-dsh-fork-design="B"] .dsh-fork-chip:focus-visible .dsh-fork-caret{visibility:visible;opacity:1}
 /* C — Inset: children share a soft rounded panel under the parent. */
 [data-dsh-fork-design="C"] [data-dsh-fork-child]{margin-left:6px;width:calc(100% - 6px);padding:1px 0;background:rgba(124,92,255,.05);border-left:2px solid rgba(124,92,255,.24)}
 [data-dsh-fork-design="C"] [data-dsh-fork-child][data-dsh-fork-first]{border-top-left-radius:8px;border-top-right-radius:8px;padding-top:3px}
@@ -1839,12 +1840,20 @@ window.__ModuleLoader__.load({
 		let collapsedForks = readForkCollapsed();
 		let attachAttempts = new Set();
 		let attachRejected = new Set();
+		/* id -> earliest next retry; a failed attach must not POST every 2s. */
+		const attachRetryAt = new Map();
+		/* A failed auto-placement is retried on a slow timer, not every pass. */
+		let autoPlaceFailedSignature = "";
+		let autoPlaceRetryAt = 0;
 		let attaching = false;
 		let attachUnavailable = false;
 		let organizerData = null;
 		let planSyncBusy = false;
 		let serverRevision = null;
 		let pendingPlan = null;
+		/* Last markup rendered into each fork chip; avoids a needless childList
+		   mutation (and the observer's repaint it would schedule) every pass. */
+		const forkChipMarkup = new WeakMap();
 
 		/** Read a browser-persisted value, importing the pre-merge key once. */
 		function readStored(key) {
@@ -1917,6 +1926,20 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/*
+		 * Keep an icon inside the host's 8 UTF-16 unit budget without cutting an
+		 * emoji in half (a plain slice can leave a lone surrogate that renders
+		 * as a replacement glyph).
+		 */
+		function truncateIcon(value) {
+			let out = "";
+			for (const character of String(value ?? "").trim()) {
+				if (out.length + character.length > 8) break;
+				out += character;
+			}
+			return out;
+		}
+
 		function normalizeSections(raw) {
 			if (!raw || typeof raw !== "object" || !Array.isArray(raw.sections)) return null;
 			const out = [];
@@ -1934,7 +1957,7 @@ window.__ModuleLoader__.load({
 					seenWorkspaces.add(value);
 					ids.push(value);
 				}
-				const icon = typeof section.icon === "string" ? section.icon.trim().slice(0, 8) : "";
+				const icon = typeof section.icon === "string" ? truncateIcon(section.icon) : "";
 				const color = typeof section.color === "string" && /^#[0-9a-f]{6}$/i.test(section.color.trim())
 					? section.color.trim().toLowerCase()
 					: "";
@@ -2175,7 +2198,9 @@ window.__ModuleLoader__.load({
 				const candidates = [];
 				for (const [id, summary] of Object.entries(byId)) {
 					if (member.has(id) || summary?.blank === true || summary?.origin === "subagent") continue;
-					if (attachAttempts.has(id) || attachRejected.has(id)) continue;
+					if (attachRejected.has(id)) continue;
+					/* A failed attach waits before it is tried again. */
+					if (attachAttempts.has(id) && (attachRetryAt.get(id) ?? 0) > Date.now()) continue;
 					if (typeof summary?.cwd !== "string" || summary.cwd === "") continue;
 					candidates.push({ id, cwd: summary.cwd });
 					if (candidates.length >= 10) break;
@@ -2196,9 +2221,10 @@ window.__ModuleLoader__.load({
 							if (body.includes("No workspace matches that path.")) attachRejected.add(id);
 							else attachUnavailable = true;
 						}
-						if (!response.ok) attachAttempts.delete(id);
+						if (!response.ok) attachRetryAt.set(id, Date.now() + 60_000);
+						else attachRetryAt.delete(id);
 					} catch {
-						attachAttempts.delete(id);
+						attachRetryAt.set(id, Date.now() + 60_000);
 					}
 				})).finally(() => {
 					attaching = false;
@@ -2213,11 +2239,19 @@ window.__ModuleLoader__.load({
 			try {
 				const workspaces = pluginCtx?.get?.("workspaces")?.list?.getSnapshot?.()?.items ?? [];
 				const byId = pluginCtx?.get?.("sessions")?.list?.getSnapshot?.()?.byId ?? {};
+				const present = new Set(Object.keys(byId));
+				/*
+				 * The sessions store hydrates asynchronously and is briefly empty on
+				 * boot (and while a profile swaps it). Pruning against that cold
+				 * snapshot deleted every remembered fork link and persisted the empty
+				 * result, so a reload could silently forget the whole branch tree.
+				 * With nothing to verify against, keep the stored links as they are.
+				 */
+				if (present.size === 0) return counts;
 				const titles = new Map();
 				for (const [id, summary] of Object.entries(byId)) {
 					titles.set(id, (summary?.title ?? summary?.displayTitle ?? "").trim());
 				}
-				const present = new Set(Object.keys(byId));
 				let changed = false;
 				for (const id of [...branchIds]) {
 					if (present.has(id)) continue;
@@ -2313,11 +2347,49 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/*
+		 * Remove everything the fork layer added. Without this, disabling the
+		 * plugin (or a hot reload) left rows indented, reordered and chipped with
+		 * nothing maintaining them until the whole app was reloaded.
+		 */
+		function undecorateBranchRows(list) {
+			const decorated = list.querySelectorAll(
+				"[data-dsh-fork-item],[data-dsh-fork-parent],[data-dsh-fork-child],[data-dsh-fork-first],[data-dsh-fork-last],[data-dsh-fork-depth]"
+			);
+			for (const element of decorated) {
+				element.removeAttribute("data-dsh-fork-item");
+				element.removeAttribute("data-dsh-fork-parent");
+				element.removeAttribute("data-dsh-fork-child");
+				element.removeAttribute("data-dsh-fork-first");
+				element.removeAttribute("data-dsh-fork-last");
+				element.removeAttribute("data-dsh-fork-depth");
+				element.style.removeProperty("order");
+				element.style.removeProperty("--dsh-fork-depth");
+				element.style.removeProperty("display");
+				element.hidden = false;
+			}
+			for (const row of list.querySelectorAll('[data-row-key^="session:"]')) {
+				row.removeAttribute("data-dsh-branch");
+				row.removeAttribute("data-dsh-fork-parent");
+				row.removeAttribute("data-dsh-fork-child");
+			}
+			for (const chip of list.querySelectorAll(".dsh-fork-chip")) chip.remove();
+			for (const badge of list.querySelectorAll(".dsh-branch-badge")) badge.remove();
+			list.removeAttribute("data-dsh-fork-design");
+		}
 
+		/*
+		 * The host wraps a session row in a HoverCard anchor and appends transient
+		 * children to that anchor while the card is open (a status line). Treating
+		 * "the anchor is the parent with one child" as the item therefore changed
+		 * identity mid-hover: the hovered row jumped into its own bucket, the fork
+		 * order was recomputed without it, and the parent/child rows swapped places
+		 * under the pointer. Identify the anchor by holding exactly one row instead.
+		 */
 		function forkItemOf(row) {
 			const parent = row.parentElement;
 			if (!parent) return row;
-			return parent.childElementCount === 1 ? parent : row;
+			return parent.querySelectorAll('[data-row-key^="session:"]').length === 1 ? parent : row;
 		}
 
 		function readForkCollapsed() {
@@ -2360,7 +2432,19 @@ window.__ModuleLoader__.load({
 				else row.prepend(chip);
 			}
 			chip.dataset.forkParent = parentId;
-			chip.innerHTML = '<span class="dsh-fork-caret">▾</span><span class="dsh-fork-glyph">' + FORK_ICON + '</span><span class="dsh-fork-count">' + count + "</span>";
+			/*
+			 * Rewriting the markup on every pass is a childList mutation, and the
+			 * host observer treats any childList mutation as a reason to repaint
+			 * the sidebar. Left unguarded that turns one fork into a permanent
+			 * 150ms apply loop (and re-creates the caret under the pointer several
+			 * times a second). Only touch the DOM when the rendered chip differs.
+			 */
+			const markup =
+				'<span class="dsh-fork-caret">▾</span><span class="dsh-fork-glyph">' + FORK_ICON + '</span><span class="dsh-fork-count">' + count + "</span>";
+			if (forkChipMarkup.get(chip) !== markup) {
+				chip.innerHTML = markup;
+				forkChipMarkup.set(chip, markup);
+			}
 			chip.title = count === 1 ? "1 fork in this conversation" : count + " forks in this conversation";
 			chip.setAttribute("aria-expanded", collapsedForks.has(parentId) ? "false" : "true");
 			return chip;
@@ -2529,6 +2613,16 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/*
+		 * Every `textContent` assignment replaces the element's text node, which the
+		 * body observer sees as a childList mutation and answers with another apply
+		 * pass. Writing only real changes keeps the header counts and badges from
+		 * driving a repaint loop of their own.
+		 */
+		function setText(element, value) {
+			if (element && element.textContent !== value) element.textContent = value;
+		}
+
 		function headerFor(list, section) {
 			let header = headers.get(section.id);
 			if (!header || !header.isConnected || header.parentElement !== list) {
@@ -2566,13 +2660,12 @@ window.__ModuleLoader__.load({
 				headers.set(section.id, header);
 			}
 			const name = header.querySelector(".dsh-sections-name");
-			if (name && name.textContent !== section.name) name.textContent = section.name;
+			if (name) setText(name, section.name);
 			const count = header.querySelector(".dsh-sections-count");
-			const countText = String(section.groups.length);
-			if (count && count.textContent !== countText) count.textContent = countText;
+			if (count) setText(count, String(section.groups.length));
 			const icon = header.querySelector(".dsh-sections-icon");
 			if (icon) {
-				icon.textContent = section.icon ?? "";
+				setText(icon, section.icon ?? "");
 				icon.hidden = (section.icon ?? "") === "";
 			}
 			const dot = header.querySelector(".dsh-sections-dot");
@@ -2584,7 +2677,7 @@ window.__ModuleLoader__.load({
 			const activity = header.querySelector(".dsh-sections-running");
 			if (activity) {
 				activity.hidden = running === 0;
-				activity.textContent = running === 0 ? "" : `● ${running}`;
+				setText(activity, running === 0 ? "" : `● ${running}`);
 				activity.title = running === 0 ? "" : `${running} running session${running === 1 ? "" : "s"}`;
 			}
 			let branches = 0;
@@ -2592,7 +2685,7 @@ window.__ModuleLoader__.load({
 			const branchBadge = header.querySelector(".dsh-sections-branches");
 			if (branchBadge) {
 				branchBadge.hidden = branches === 0;
-				branchBadge.textContent = branches === 0 ? "" : `⑂ ${branches}`;
+				setText(branchBadge, branches === 0 ? "" : `⑂ ${branches}`);
 				branchBadge.title = branches === 0 ? "" : `${branches} branch session${branches === 1 ? "" : "s"}`;
 			}
 			const open = collapsed[section.id] !== true;
@@ -2633,7 +2726,14 @@ window.__ModuleLoader__.load({
 
 		function toggle(id) {
 			collapsed[id] = collapsed[id] !== true;
-			writeCollapsed(collapsed);
+			/*
+			 * Persist through the plan queue like every other header action.
+			 * Writing only `localStorage` here looked fine until a reload: the
+			 * cached plan and then the Host plan both carry a `collapsed` array and
+			 * overwrote the toggle. persistCollapsed() updates the cache and the
+			 * live plan, keeps the local view on a failed save, and reports it.
+			 */
+			persistCollapsed();
 			const list = findList();
 			if (!list) return;
 			refreshVisibility(buildPlan(list));
@@ -2646,6 +2746,22 @@ window.__ModuleLoader__.load({
 				if (children[index] !== desired[index]) return false;
 			}
 			return true;
+		}
+
+		/*
+		 * Put the planned order in place by moving only the nodes that are out of
+		 * position. `replaceChildren` re-attached the whole list (every workspace
+		 * and session row) whenever a single group moved, which dropped :hover,
+		 * restarted the host's title marquee, and reset focus and scroll. With
+		 * this pass a promotion moves one group instead of the entire list.
+		 */
+		function reorderChildren(list, desired) {
+			let cursor = null;
+			for (const node of desired) {
+				const expected = cursor === null ? list.firstChild : cursor.nextSibling;
+				if (expected !== node) list.insertBefore(node, expected);
+				cursor = node;
+			}
 		}
 
 		function removeHeaders(list) {
@@ -2746,6 +2862,12 @@ window.__ModuleLoader__.load({
 			if (plan.sections.length === 0) {
 				removeHeaders(list);
 				for (const group of collect(list)) setGroupVisible(group, true);
+				/* The fork rail is independent of sections; keep it working when
+				   the last section was deleted (otherwise it silently disappears
+				   and old decorations go stale). */
+				list.setAttribute("data-dsh-fork-design", FORK_DESIGN);
+				decorateBranchRows(list);
+				nestBranchRows(list);
 				return;
 			}
 			const desired = [];
@@ -2757,13 +2879,18 @@ window.__ModuleLoader__.load({
 			if (!orderMatches(list, desired)) {
 				const scroller = list.closest('[class*="listArea"]') ?? list.parentElement;
 				const scrollTop = scroller?.scrollTop ?? 0;
+				const focused = document.activeElement;
 				applying = true;
 				try {
-					list.replaceChildren(...desired);
+					reorderChildren(list, desired);
 				} finally {
 					applying = false;
 				}
-				if (scroller) scroller.scrollTop = scrollTop;
+				if (scroller && scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop;
+				/* A move can blur a row the keyboard user was standing on. */
+				if (focused instanceof HTMLElement && focused.isConnected && document.activeElement !== focused) {
+					focused.focus({ preventScroll: true });
+				}
 			}
 			refreshVisibility(plan);
 			list.setAttribute("data-dsh-fork-design", FORK_DESIGN);
@@ -2784,13 +2911,17 @@ window.__ModuleLoader__.load({
 			const response = await fetch(ENDPOINT, { cache: "no-store", credentials: "same-origin" });
 			if (!response.ok) throw new Error(`Sections request failed (${response.status}).`);
 			const parsed = await response.json();
+			/* The Host stamps every plan with the revision it was read at; keep it
+			   so the next write can state which plan it is replacing. */
+			if (typeof parsed?.revision === "string") serverRevision = parsed.revision;
 			const plan = normalizePlan(parsed);
 			if (!plan) throw new Error("Sections response was empty.");
 			return plan;
 		}
 
 		async function savePlan(plan) {
-			const response = await fetch(ENDPOINT, {
+			const query = serverRevision === null ? "" : `?revision=${encodeURIComponent(serverRevision)}`;
+			const response = await fetch(`${ENDPOINT}${query}`, {
 				method: "POST",
 				credentials: "same-origin",
 				headers: { "content-type": "application/json" },
@@ -2805,6 +2936,7 @@ window.__ModuleLoader__.load({
 			if (!response.ok) {
 				throw new Error(body && typeof body.error === "string" ? body.error : `Saving failed (${response.status}).`);
 			}
+			if (typeof body?.revision === "string") serverRevision = body.revision;
 			return true;
 		}
 
@@ -2943,6 +3075,8 @@ window.__ModuleLoader__.load({
 				ids: [...leftovers].sort()
 			});
 			if (signature === autoPlaceSignature) return;
+			/* A failed placement retries on a slow timer instead of every pass. */
+			if (signature === autoPlaceFailedSignature && Date.now() < autoPlaceRetryAt) return;
 			autoPlaceSignature = signature;
 			const sections = currentPlan.sections.map((section) => ({
 				id: section.id,
@@ -2966,9 +3100,12 @@ window.__ModuleLoader__.load({
 			commitSidebarSections(sections).then((ok) => {
 				autoPlacing = false;
 				if (ok) {
+					autoPlaceFailedSignature = "";
 					notifyMenu(pluginCtx, `Placed ${count} workspace${count === 1 ? "" : "s"} automatically`, true);
 				} else {
 					autoPlaceSignature = "";
+					autoPlaceFailedSignature = signature;
+					autoPlaceRetryAt = Date.now() + 60_000;
 					notifyMenu(pluginCtx, "Could not auto-place new workspaces", false);
 				}
 			});
@@ -3473,7 +3610,7 @@ window.__ModuleLoader__.load({
 				iconInput.title = "Section icon (emoji or short text)";
 				iconInput.setAttribute("aria-label", "Section icon");
 				iconInput.addEventListener("input", () => {
-					section.icon = iconInput.value.slice(0, 8);
+					section.icon = truncateIcon(iconInput.value);
 				});
 				const colorInput = document.createElement("input");
 				colorInput.className = "dsh-sec-color-input";
@@ -4322,7 +4459,7 @@ window.__ModuleLoader__.load({
 			const sections = editor.draft.sections.map((section) => ({
 				id: section.id,
 				name: section.name.trim() === "" ? "Untitled section" : section.name.trim(),
-				icon: section.icon?.trim().slice(0, 8) ?? "",
+				icon: truncateIcon(section.icon ?? ""),
 				color: section.color?.trim().toLowerCase() ?? "",
 				ids: [...section.ids]
 			}));
@@ -4359,8 +4496,18 @@ window.__ModuleLoader__.load({
 			setStatus("Saving…");
 			try {
 				const previous = currentPlan;
-				const changed = previous === null || JSON.stringify(previous.sections) !== JSON.stringify(plan.sections);
-				await savePlan(plan);
+				const changed =
+					previous === null ||
+					JSON.stringify({ sections: previous.sections, rules: previous.rules ?? [] }) !==
+						JSON.stringify({ sections: plan.sections, rules: plan.rules ?? [] });
+				/*
+				 * Serialize with every other plan write (drag, move, auto-place) and
+				 * carry the revision, so an editor save cannot race a queued save or
+				 * overwrite a plan another window changed meanwhile.
+				 */
+				const attempt = planSaveChain.then(() => savePlan(plan));
+				planSaveChain = attempt.catch(() => undefined);
+				await attempt;
 				if (!editor) return;
 				adoptPlan(plan);
 				pendingPlan = null;
@@ -4581,6 +4728,12 @@ window.__ModuleLoader__.load({
 
 		function onSidebarDragStart(event) {
 			if (editor || !currentPlan || !boundList) return;
+			/*
+			 * The Workspace Tree view keeps its own drag semantics (reorder and
+			 * nest inside the tree). The section layer is inactive there, so
+			 * claiming the drag would only swallow the Host's handlers.
+			 */
+			if (workspaceViewMode(boundList) === "tree") return;
 			const target = event.target instanceof Element ? event.target : null;
 			const row = target?.closest('[data-row-key^="workspace:"]');
 			if (!row || !boundList.contains(row)) return;
@@ -4964,13 +5117,17 @@ window.__ModuleLoader__.load({
 				document.removeEventListener("dragend", onSidebarDragEnd, true);
 				document.removeEventListener("keydown", onUndoShortcut, true);
 				disposeForkChipListener();
+				closeSectionMenu();
 				const list = boundList ?? findList();
 				if (list) {
 					removeHeaders(list);
+					undecorateBranchRows(list);
 					for (const group of collect(list)) setGroupVisible(group, true);
 				}
 				boundList = null;
 				currentPlan = null;
+				pendingPlan = null;
+				lastUndo = null;
 				editButton?.remove();
 				editButton = null;
 				if (editor) closeEditor();

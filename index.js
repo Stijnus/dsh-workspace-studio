@@ -256,18 +256,37 @@ async function moveSessionLocked(ctx, sessionId, workspaceId) {
     announceSession(ctx, copy)
     return { sessionId: copy.sessionId, workspaceId: target.id, copied: true }
   } catch (error) {
-    if (copy !== undefined) announceSession(ctx, copy)
+    /*
+     * The copy is already attached, so any later failure (a changed source, a
+     * refused archive, a pin error) would leave a duplicate conversation the
+     * user has to find and delete. Remove it before reporting the failure.
+     */
+    let cleanupNote = ''
+    let leftoverCopyId
+    if (copy !== undefined) {
+      try {
+        await deleteSession(ctx, copy.sessionId)
+      } catch (cleanupError) {
+        leftoverCopyId = copy.sessionId
+        cleanupNote = ` The copied conversation "${copy.sessionId}" could not be removed automatically: ${describeError(cleanupError)}.`
+      }
+    }
+    const copyDetails = leftoverCopyId === undefined ? {} : { sessionId: leftoverCopyId }
+    /* Only surface the copy when it could not be removed; otherwise it is gone. */
+    if (leftoverCopyId !== undefined) announceSession(ctx, copy)
     if (isErrorName(error, 'WorkspaceActiveSessionError')) {
-      throw new MoveError(409, 'session-active', 'The conversation still has running work.', {
+      throw new MoveError(409, 'session-active', 'The conversation still has running work.' + cleanupNote, {
         activity: sanitizeActivity(error.activity),
-        ...(copy === undefined ? {} : { sessionId: copy.sessionId }),
+        ...copyDetails,
       })
     }
-    if (error instanceof MoveError) throw error
-    const suffix = copy === undefined ? '' : ` The copied conversation is "${copy.sessionId}".`
-    throw new MoveError(500, 'move-failed', `The conversation could not be copied into that workspace: ${describeError(error)}.${suffix}`, {
-      ...(copy === undefined ? {} : { sessionId: copy.sessionId }),
-    })
+    if (error instanceof MoveError) {
+      /* Details may name the copy (source-changed does); drop it once removed. */
+      const details = { ...error.details }
+      if (leftoverCopyId === undefined) delete details.sessionId
+      throw new MoveError(error.status, error.code, error.message + cleanupNote, { ...details, ...copyDetails })
+    }
+    throw new MoveError(500, 'move-failed', `The conversation could not be copied into that workspace: ${describeError(error)}.${cleanupNote}`, copyDetails)
   }
 }
 

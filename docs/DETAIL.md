@@ -200,20 +200,33 @@ summary, change records and the complete `before`/`after` plans. The browser
 receives the entries without the plan snapshots. **Undo** POSTs the entry id;
 the host restores `before` through the normal plan writer, marks the entry
 `undoneAt`, and records the restored plan's fingerprint so the next automatic
-pass does not immediately re-apply the same change. An entry can be undone once.
+pass does not immediately re-apply the same change. An entry can be undone once,
+and only while the live plan still equals that entry's `after` snapshot: undoing
+an older pass after later edits or passes would silently discard them, so the
+host answers 409 instead. The plan and its log entry are written together; if the
+log write fails the previous plan is restored and the pass reports an error.
 
 ### Live updates
 
 The browser polls `GET /api/workspace-studio/sections?meta=1` every eight
-seconds. When the plan revision (profile file mtime/size) changes, it reloads
-the plan. If the section editor is open, the new plan is held until the dialog
-closes so an unsaved draft is never overwritten; the editor status line says
+seconds. When the plan revision (profile file mtime/size plus a write counter)
+changes, it reloads the plan. If the section editor is open, the new plan is
+held until the dialog closes so an unsaved draft is never overwritten; the
+editor status line says
 the sections changed outside the dialog. A **Run now** from the AI tab adopts
 the returned plan immediately. While the AI tab is open it also refreshes the
 organizer status and log every six seconds.
 
 ### Endpoints
 
+- `GET /api/workspace-studio/sections` — the stored plan plus its `revision`;
+  `?defaults=1` serves the packaged defaults, `?meta=1` only the revision.
+- `POST` the same path with the plan document. The optional `revision` query
+  must match the stored revision; a stale value answers 409 with
+  `code: "stale-revision"`, so two open windows cannot overwrite each other.
+  The response carries the new `revision`.
+- `DELETE /api/workspace-studio/sections` — removes the stored plan and returns
+  the defaults with a new `revision`.
 - `GET /api/workspace-studio/organizer` — settings, last-run state and
   public log entries.
 - `PUT` the same path with `{enabled?, intervalMinutes?, protectPinned?}`.
