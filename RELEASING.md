@@ -48,7 +48,7 @@ npm trust github dsh-workspace-studio \
   --allow-publish
 ```
 
-## Branch protection
+## Branch and tag protection
 
 `main` is protected: every change goes through a pull request, the `test`
 workflow and the `CodeQL` check must pass, and the branch must be up to date
