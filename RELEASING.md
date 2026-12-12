@@ -76,6 +76,9 @@ Feature branches matching `refs/heads/feature/*` are protected against
 force-pushes. Deletion remains allowed, so the repository's delete-on-merge
 setting removes merged feature branches automatically.
 
+Develop branches matching `refs/heads/develop/*` are protected against
+force-pushes; deletion remains allowed, matching feature branches.
+
 ## Cut a release
 
 ```bash
