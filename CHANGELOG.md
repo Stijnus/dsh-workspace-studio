@@ -1,5 +1,65 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Organizer **Undo** only restores a pass while the live plan still equals that
+  pass's result; an older entry (after later edits or passes) answers 409
+  instead of silently discarding the newer work.
+- The organizer writes its change log together with the plan: a failed log
+  write restores the previous plan and reports an error, so a pass can never
+  change the sidebar without an undo record.
+- An oversized organizer log is no longer read as "missing" (which made the
+  next pass rewrite it and drop the history), and a corrupt `organizer.json` is
+  kept instead of being replaced with defaults.
+- Section collapse now persists: header toggles save through the plan queue
+  instead of writing `localStorage` only, so a collapsed section stays
+  collapsed across a reload and is not lost on the next plan sync.
+- Plan saves state the revision they edited from; a stale write answers 409
+  with `stale-revision` instead of overwriting a plan another window saved.
+- Disabling or hot-reloading the plugin removes the fork decoration
+  (attributes, inline order, chips, badges, design flag) and closes an open
+  section popover instead of leaving the sidebar stuck.
+- Workspace drags are left to the Host in the Workspace Tree view; the section
+  layer no longer swallows the tree's own reorder and nesting drag.
+- The fork rail keeps working when every section was deleted, and failed
+  auto-place/attach requests back off for a minute instead of retrying on
+  every apply pass.
+- A failed conversation move removes the copy it had already attached, so a
+  refused move no longer leaves a duplicate conversation behind.
+- Section icons are truncated on code-point boundaries, so an emoji is never
+  cut into a replacement glyph.
+- Editor saves go through the same save queue as drags and moves, and an
+  edit that only changes auto-placement rules now offers Undo.
+- Hovering a branched conversation no longer flips the list. The host appends a
+  status line to the hover card's anchor while the card is open, so the old
+  "anchor = parent with one child" test changed the anchor's identity mid-hover:
+  the hovered row fell out of its group's fork order and swapped places with its
+  child under the pointer.
+- Sidebar rows are no longer re-attached wholesale when a group moves. The
+  plugin now moves only the rows that are out of position, so a workspace
+  promotion no longer drops `:hover`, restarts the host's title marquee, or
+  resets scroll and keyboard focus.
+- A rendered fork chip and the section-header counts no longer rewrite
+  unchanged text on every pass. Those writes are child-list mutations that the
+  body observer answers with another apply, so a single branch kept the sidebar
+  in a permanent ~150 ms repaint loop (measured: ~20 mutations/s while idle).
+- Remembered fork links are kept when the sessions store is still hydrating;
+  an empty snapshot used to prune every branch id and persist the empty tree.
+- The design B fork caret reserves its box instead of toggling `display`, so
+  hovering a chip cannot shift the conversation title beside it.
+
+### Changed
+
+- Retired the last `dsh-sidebar-sections` compatibility layer. The host no
+  longer imports `plugin-data/dsh-sidebar-sections/`, and the browser moves its
+  state to the `dsh.workspace-studio.*` `localStorage` namespace, importing the
+  former keys once on first read so remembered collapse, branch and cached-plan
+  state survives the rename.
+- `dsh-workspace-studio` is now the only implementation of sidebar sections,
+  the branch rail and the AI organizer; the standalone plugin is deleted.
+
 ## 0.3.0 — 2026-12-07
 
 ### Changed

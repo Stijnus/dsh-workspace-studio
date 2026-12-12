@@ -628,3 +628,18 @@ test("undo refuses to discard unsaved section edits", () => {
   assert.match(undo, /editorSectionsDirty\(\)/);
   assert.match(undo, /Save or discard your unsaved section edits first/);
 });
+
+test("an oversized icon is truncated on a code-point boundary", () => {
+  const plan = buildOrganizerPlan({
+    proposal: {
+      sections: [{ id: "bulk", name: "Bulk", icon: "🔌🔌🔌🔌🔌🔌", ids: ["ws-a"] }]
+    },
+    currentPlan: { version: 1, sections: [], collapsed: [], rules: [] },
+    workspaces,
+    protectPinned: false
+  });
+  const icon = plan.sections[0].icon;
+  assert.equal(icon, "🔌🔌🔌🔌");
+  assert.equal(icon.length, 8, "the host plan allows eight UTF-16 units");
+  assert.doesNotMatch(icon, /[\uD800-\uDBFF]$/, "a truncated icon must not end in a lone surrogate");
+});
