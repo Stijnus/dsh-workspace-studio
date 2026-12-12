@@ -72,11 +72,9 @@ Support branches matching `refs/heads/support/*` are protected by a branch
 ruleset in the same way: they cannot be deleted or force-pushed, while normal
 fast-forward pushes still work.
 
-Feature branches matching `refs/heads/feature/*` are protected by a branch
-ruleset in the same way: they cannot be deleted or force-pushed, while normal
-fast-forward pushes still work. Because deletion is blocked, a merged feature
-branch is not removed by the repository's delete-on-merge setting; disable the
-ruleset temporarily if a feature branch must be deleted.
+Feature branches matching `refs/heads/feature/*` are protected against
+force-pushes. Deletion remains allowed, so the repository's delete-on-merge
+setting removes merged feature branches automatically.
 
 ## Cut a release
 
