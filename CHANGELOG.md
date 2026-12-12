@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.3 — 2026-12-12
 
 ### Changed
 
@@ -8,14 +8,14 @@
   summary is derived from the validated diff, so it cannot claim a move that
   reconciliation dropped. The prompt now also asks the model to leave existing
   icons and colours alone unless it is intentionally changing them.
+- The organizer prompt now includes auto-placement rules and tells the model to
+  keep the sections those rules target, so a pass cannot silently delete a
+  section the user's auto-placement depends on.
 - Section ids proposed by the organizer keep any existing id verbatim, even when
   it uses characters outside the organiser's suggested pattern, and suffixed
   duplicates stay inside the host plan's 64-character limit.
 - The organizer cadence can be selected while automatic passes are switched off,
   so the setting is ready when they are enabled again.
-- The section/plan, branch, organizer settings and organizer log writers now
-  share one atomic JSON writer; the organizer settings and undo handlers share
-  one JSON response helper; the browser uses one organizer-state loader.
 
 ### Fixed
 
