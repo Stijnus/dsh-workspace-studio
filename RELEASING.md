@@ -60,6 +60,10 @@ Release tags matching `refs/tags/v*` and pre-release tags matching
 repository rulesets: they cannot be deleted or force-pushed. Creating a new tag
 still starts the release workflows.
 
+Release branches matching `refs/heads/release/*` are protected by a branch
+ruleset: they cannot be deleted or force-pushed, while normal fast-forward
+pushes still work.
+
 ## Cut a release
 
 ```bash
