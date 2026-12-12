@@ -55,9 +55,10 @@ workflow and the `CodeQL` check must pass, and the branch must be up to date
 before merging. Force pushes and deletion are blocked, and the rule applies to
 administrators too.
 
-Release tags matching `refs/tags/v*` are protected by a repository ruleset: they
-cannot be deleted or force-pushed. Creating a new tag still starts the release
-workflows.
+Release tags matching `refs/tags/v*` and pre-release tags matching
+`refs/tags/v*-*` (for example `v0.4.0-beta.1` or `v0.4.0-rc.1`) are protected by
+repository rulesets: they cannot be deleted or force-pushed. Creating a new tag
+still starts the release workflows.
 
 ## Cut a release
 
