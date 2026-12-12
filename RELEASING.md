@@ -68,6 +68,10 @@ Hotfix branches matching `refs/heads/hotfix/*` are protected by a branch
 ruleset in the same way: they cannot be deleted or force-pushed, while normal
 fast-forward pushes still work.
 
+Support branches matching `refs/heads/support/*` are protected by a branch
+ruleset in the same way: they cannot be deleted or force-pushed, while normal
+fast-forward pushes still work.
+
 ## Cut a release
 
 ```bash
