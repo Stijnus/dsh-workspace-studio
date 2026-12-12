@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.2 — 2026-12-12
+
+### Changed
+
+- Maintenance release with no functional changes since 0.3.1. It tags the tree
+  that carries the market-index update.
+
 ## 0.3.1 — 2026-12-12
 
 ### Changed
