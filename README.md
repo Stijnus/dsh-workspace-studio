@@ -35,9 +35,9 @@ original stays archived.
 
 ## Demo
 
-![Illustrative walkthrough: sections, move to workspace, and the AI organizer](https://raw.githubusercontent.com/Stijnus/dsh-workspace-studio/main/docs/demo.gif?v=0.3.3)
+![Illustrative walkthrough: sections and the AI organizer](https://raw.githubusercontent.com/Stijnus/dsh-workspace-studio/main/docs/demo.gif?v=2)
 
-<sub>Illustrative walkthrough · sections, move to workspace, and the AI organizer. The live sidebar follows your theme.</sub>
+<sub>Illustrative walkthrough · sections and the AI organizer. The live sidebar follows your theme.</sub>
 
 [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
@@ -48,7 +48,7 @@ dsh plugin --profile web add dsh-workspace-studio
 ```
 
 Restart the Harness (or refresh the Web UI), then choose **Group by → WorkSpace**:
-the section pencil appears in the **Workspaces** header.
+the sections button appears in the **Workspaces** header.
 
 <sub>More from this suite: [Moodboard](https://github.com/Stijnus/dsh-moodboard) · [Composer Predictions](https://github.com/Stijnus/dsh-composer-predictions) · [Workspace Status](https://github.com/Stijnus/dsh-workspace-status) · [Prompt Rewrite](https://github.com/Stijnus/dsh-prompt-rewrite) · [Snippets](https://github.com/Stijnus/dsh-composer-snippets) · [Skills Studio](https://github.com/Stijnus/dsh-skills-studio) · [Rev Eng](https://github.com/Stijnus/dsh-rev-eng)</sub>
 
@@ -56,7 +56,7 @@ the section pencil appears in the **Workspaces** header.
 
 ## Install
 
-Requires Harness `>=0.2.2-rc.5 <0.3.0-0`. From the plugin market in the app,
+Requires Harness `>=0.2.2-rc.5 <0.4.0-0`. From the plugin market in the app,
 or from a terminal with a DSH profile:
 
 ```sh
@@ -82,7 +82,7 @@ The index lists this package only. A new browser half may need a page reload
 
 ## Usage
 
-The pencil button in the **Workspaces** header (next to Search, View options
+The sections button in the **Workspaces** header (next to Search, View options
 and Add workspace) opens the editor, with **Sections** and **AI organizer**
 tabs.
 
@@ -287,7 +287,7 @@ keys use the `dsh.workspace-studio.*` namespace; the profile files win.
   changes the anchors, the section layer does nothing; move, organize and
   delete keep working.
 - The host sizes the Workspaces header strip for two 28px buttons and clips
-  overflow; the plugin raises its width cap to 92px so the section pencil and
+  overflow; the plugin raises its width cap to 92px so the sections button and
   the native Add workspace button stay visible.
 - The editor has no multi-select drag and no drag between browser windows.
 - The move and organize copy runs in-process on the Host thread; very large
