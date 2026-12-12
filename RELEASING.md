@@ -48,21 +48,35 @@ npm trust github dsh-workspace-studio \
   --allow-publish
 ```
 
-Optionally protect `main` with the `test` workflow as a required check.
+## Branch protection
+
+`main` is protected: every change goes through a pull request, the `test`
+workflow must pass, and the branch must be up to date before merging. Force
+pushes and deletion are blocked, and the rule applies to administrators too.
+Tags are not protected, so pushing a `v*` tag still starts the release
+workflows.
 
 ## Cut a release
 
 ```bash
-# 1. Version and changelog
+# 1. Version and changelog on a short-lived branch
+git switch -c "release/<version>"
 npm version patch --no-git-tag-version   # or minor / major
 #   move the `## Unreleased` entries in CHANGELOG.md under the new version
+git add package.json CHANGELOG.md
+git commit -m "<version>: <summary>"
+git push -u origin "release/<version>"
+gh pr create --fill --base main
 
-# 2. Ship it
+# 2. Wait for the required `test` check, then merge
+gh pr checks --watch
+gh pr merge --squash --delete-branch
+git switch main
+git pull --ff-only
+
+# 3. Tag the merged commit; the tag is what publishes
 release_version="$(node -p "require('./package.json').version")"
-git add -A
-git commit -m "${release_version}: <summary>"
 git tag -a "v${release_version}" -m "${release_version}"
-git push origin main
 git push origin "v${release_version}"
 ```
 
@@ -88,8 +102,21 @@ npm view dsh-workspace-studio time --json
 curl -s https://registry.npmjs.org/dsh-workspace-studio | jq -r '.time["<version>"]'
 ```
 
-Commit that index update separately so the index never announces a version npm
-does not have.
+Update the index on a short-lived branch and merge it through a pull request
+(`main` is protected), so the index never announces a version npm does not have:
+
+```bash
+git switch -c "market/<version>"
+# edit market-index.json
+git add market-index.json
+git commit -m "market: record the <version> publish time"
+git push -u origin "market/<version>"
+gh pr create --fill --base main
+gh pr checks --watch
+gh pr merge --squash --delete-branch
+git switch main
+git pull --ff-only
+```
 
 ## Retired: dsh-move-to-workspace
 
