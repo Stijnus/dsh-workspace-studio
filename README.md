@@ -198,7 +198,8 @@ There is no undo.
   transcripts make the request proportionally longer.
 - The move needs the target workspace directory to exist. **New workspace…**
   needs a composed directory picker.
-- The plugin requires DeepSeek Harness `0.2.2-rc.5` or newer.
+- The plugin requires DeepSeek Harness `>=0.2.2-rc.5 <0.3.0-0`; the current
+  release is `0.2.2-rc.5`.
 
 ## Migrating
 
@@ -209,8 +210,8 @@ remove the old plugin: the retired package's profile directory
 (`plugin-data/dsh-sidebar-sections/`) is no longer read. Browser-local collapse,
 branch and plan state is imported once from the former
 `dsh.sidebar-sections.*` keys and rewritten under `dsh.workspace-studio.*`. The
-old npm package (`dsh-move-to-workspace`) will receive a final deprecation notice
-pointing here.
+old npm package (`dsh-move-to-workspace`) is deprecated in favour of this one and
+remains installable.
 
 ## Development
 

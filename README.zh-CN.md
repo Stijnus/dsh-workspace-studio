@@ -73,14 +73,15 @@ token。**Run now** 可立即运行。**Keep Pinned untouched** 锁定 `Pinned` 
 - 分区是 DOM 层增强；宿主结构变化可能让分区层失效，但移动/删除操作不受影响。
 - 分区只是视图层，不会改变宿主的 Workspace 注册表顺序。
 - 移动和整理在 Host 线程中复制记录，超大记录会让请求耗时更长。
-- 需要 DeepSeek Harness `0.2.2-rc.5` 或更新版本。
+- 需要 DeepSeek Harness `>=0.2.2-rc.5 <0.3.0-0`（当前版本为 `0.2.2-rc.5`）。
 
 ## 迁移
 
 本包是 `dsh-move-to-workspace` 和私有 `dsh-sidebar-sections` 插件的合并继任者。
 GitHub 仓库已原地重命名，star、issue 和历史都保留。安装 `dsh-workspace-studio`
 并移除旧插件即可；旧的 `dsh-sidebar-sections` 配置会在首次运行时复制到
-`plugin-data/dsh-workspace-studio/`。
+`plugin-data/dsh-workspace-studio/`。旧 npm 包 `dsh-move-to-workspace` 已标记
+弃用；仍可安装，但不再更新。
 
 ## 开发
 
