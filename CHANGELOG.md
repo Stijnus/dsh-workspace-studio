@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### Changed
+
+- The AI organizer no longer asks the model for a prose summary. The change log
+  summary is derived from the validated diff, so it cannot claim a move that
+  reconciliation dropped. The prompt now also asks the model to leave existing
+  icons and colours alone unless it is intentionally changing them.
+- Section ids proposed by the organizer keep any existing id verbatim, even when
+  it uses characters outside the organiser's suggested pattern, and suffixed
+  duplicates stay inside the host plan's 64-character limit.
+- The organizer cadence can be selected while automatic passes are switched off,
+  so the setting is ready when they are enabled again.
+- The section/plan, branch, organizer settings and organizer log writers now
+  share one atomic JSON writer; the organizer settings and undo handlers share
+  one JSON response helper; the browser uses one organizer-state loader.
+
+### Fixed
+
+- A manual organizer run or undo now returns the new plan `revision`; the
+  browser records it immediately, so the next drag, toggle or editor save cannot
+  fail with `stale-revision` in the polling window.
+- A no-op pass records the fingerprint of the unchanged plan rather than of a
+  proposal that was never written, so the automatic scheduler cannot re-run the
+  same call because of a dropped-but-equal proposal.
+- An unreadable or oversized `sections.json` blocks an organizer pass with an
+  error instead of silently organising the packaged defaults and overwriting the
+  user's file.
+- An unreadable or oversized `organizer-log.json` now blocks a pass and **Undo**
+  with a clear error instead of being replaced by a fresh one-entry log, which
+  dropped the history it still held.
+- The organizer reply parser now finds the plan when prose contains braces or an
+  example JSON object appears before the real plan, instead of failing on the
+  first balanced object.
+- Section names proposed by the model are truncated on a code-point boundary, so
+  a long name can no longer end in a lone surrogate.
+- A failed pass keeps the model that failed in `lastModel` instead of clearing
+  it.
+
 ## 0.3.2 — 2026-12-12
 
 ### Changed

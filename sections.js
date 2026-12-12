@@ -3,6 +3,8 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  MAX_SECTION_ICON,
+  MAX_SECTION_NAME,
   ORGANIZER_MAX_TOKENS,
   ORGANIZER_TICK_MS,
   ORGANIZER_TIMEOUT_MS,
@@ -90,11 +92,11 @@ function normalizeDocument(value) {
       throw new Error(`Section ${index + 1} is not an object.`);
     }
     const id = typeof item.id === "string" ? item.id.trim() : "";
-    if (id === "" || id.length > 64) throw new Error(`Section ${index + 1} has an invalid id.`);
+    if (id === "" || id.length > MAX_SECTION_NAME) throw new Error(`Section ${index + 1} has an invalid id.`);
     if (seenSections.has(id)) throw new Error(`Duplicate section id: ${id}.`);
     seenSections.add(id);
     const name = typeof item.name === "string" ? item.name.trim() : "";
-    if (name === "" || name.length > 64) throw new Error(`Section "${id}" has an invalid name.`);
+    if (name === "" || name.length > MAX_SECTION_NAME) throw new Error(`Section "${id}" has an invalid name.`);
     if (!Array.isArray(item.ids)) throw new Error(`Section "${id}" is missing an ids array.`);
     if (item.ids.length > 2000) throw new Error(`Section "${id}" has too many workspaces.`);
     const ids = item.ids.map((member) => {
@@ -109,7 +111,7 @@ function normalizeDocument(value) {
       return workspaceId;
     });
     const icon = typeof item.icon === "string" ? item.icon.trim() : "";
-    if (icon.length > 8) throw new Error(`Section "${id}" has an invalid icon.`);
+    if (icon.length > MAX_SECTION_ICON) throw new Error(`Section "${id}" has an invalid icon.`);
     const color = typeof item.color === "string" ? item.color.trim() : "";
     if (color !== "" && !/^#[0-9a-fA-F]{6}$/.test(color)) {
       throw new Error(`Section "${id}" has an invalid colour.`);
@@ -164,104 +166,16 @@ function readStoredDocument(ctx) {
   }
 }
 
-function writeStoredDocument(ctx, document) {
-  const path = storePath(ctx);
-  const directory = dirname(path);
-  mkdirSync(directory, { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporary, `${JSON.stringify(document, null, 2)}\n`, "utf8");
-    if (existsSync(path)) {
-      try {
-        copyFileSync(path, `${path}.bak`);
-      } catch {
-        void 0;
-      }
-    }
-    renameSync(temporary, path);
-    bumpRevision();
-  } catch (error) {
-    try {
-      if (existsSync(temporary)) unlinkSync(temporary);
-    } catch {
-      void 0;
-    }
-    throw error;
-  }
-}
-
-async function readBody(request) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new Error("Sections data is too large.");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-function branchesPath(ctx) {
-  return dataPath(ctx, "branches.json");
-}
-
-function readBranches(ctx) {
-  try {
-    const text = readFileSync(branchesPath(ctx), "utf8");
-    if (text.length > MAX_BODY_BYTES) return {};
-    const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return Object.fromEntries(
-      Object.entries(parsed).filter(([child, parent]) => typeof child === "string" && typeof parent === "string")
-    );
-  } catch {
-    return {};
-  }
-}
-
-function writeBranches(ctx, branches) {
-  const path = branchesPath(ctx);
-  mkdirSync(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporary, `${JSON.stringify(branches, null, 2)}\n`, "utf8");
-    if (existsSync(path)) {
-      try {
-        copyFileSync(path, `${path}.bak`);
-      } catch {
-        void 0;
-      }
-    }
-    renameSync(temporary, path);
-  } catch (error) {
-    try {
-      if (existsSync(temporary)) unlinkSync(temporary);
-    } catch {
-      void 0;
-    }
-    throw error;
-  }
-}
-
-function organizerSettingsPath(ctx) {
-  return dataPath(ctx, "organizer.json");
-}
-
-function organizerLogPath(ctx) {
-  return dataPath(ctx, "organizer-log.json");
-}
-
-function readJsonFile(path, maxBytes) {
-  try {
-    const text = readFileSync(path, "utf8");
-    if (text.length > maxBytes) return null;
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
-function writeJsonFile(path, value) {
+/**
+ * Write a JSON document atomically: write a sibling temporary file, keep a
+ * best-effort `.bak` of the previous content, then rename over the target.
+ * The organizer plan, the branch map, the settings and the change log all use
+ * this single writer so a crash can never leave a half-written file.
+ *
+ * @param {string} path - destination file.
+ * @param {unknown} value - JSON-serializable value.
+ */
+function writeJsonAtomic(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
   try {
@@ -284,6 +198,56 @@ function writeJsonFile(path, value) {
   }
 }
 
+function writeStoredDocument(ctx, document) {
+  writeJsonAtomic(storePath(ctx), document);
+  bumpRevision();
+}
+
+async function readBody(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw new Error("Sections data is too large.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function branchesPath(ctx) {
+  return dataPath(ctx, "branches.json");
+}
+
+function readJsonFile(path, maxBytes) {
+  try {
+    const text = readFileSync(path, "utf8");
+    if (text.length > maxBytes) return null;
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function readBranches(ctx) {
+  const parsed = readJsonFile(branchesPath(ctx), MAX_BODY_BYTES);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  return Object.fromEntries(
+    Object.entries(parsed).filter(([child, parent]) => typeof child === "string" && typeof parent === "string")
+  );
+}
+
+function writeBranches(ctx, branches) {
+  writeJsonAtomic(branchesPath(ctx), branches);
+}
+
+function organizerSettingsPath(ctx) {
+  return dataPath(ctx, "organizer.json");
+}
+
+function organizerLogPath(ctx) {
+  return dataPath(ctx, "organizer-log.json");
+}
+
 function readOrganizerConfig(ctx) {
   const path = organizerSettingsPath(ctx);
   const stored = readJsonFile(path, MAX_ORGANIZER_SETTINGS_BYTES);
@@ -294,7 +258,7 @@ function readOrganizerConfig(ctx) {
    * away the user's enabled/interval/protectPinned settings without a trace.
    */
   if (stored === null) {
-    if (!existsSync(path)) writeJsonFile(path, config);
+    if (!existsSync(path)) writeJsonAtomic(path, config);
     else {
       try {
         ctx.logger?.warn?.("workspace-studio: organizer.json could not be read; keeping the file untouched.");
@@ -307,38 +271,46 @@ function readOrganizerConfig(ctx) {
 }
 
 function writeOrganizerConfig(ctx, config) {
-  writeJsonFile(organizerSettingsPath(ctx), config);
+  writeJsonAtomic(organizerSettingsPath(ctx), config);
 }
 
-function readOrganizerLog(ctx) {
+/**
+ * Read the change log and say whether the file exists but cannot be used.
+ * Callers that would rewrite the log must check `unreadable` first, otherwise a
+ * corrupt or oversized file is silently replaced by a fresh one-entry log and
+ * every older undo snapshot is lost.
+ *
+ * @param ctx - host context.
+ */
+function readOrganizerLogState(ctx) {
   const path = organizerLogPath(ctx);
   let text;
   try {
     text = readFileSync(path, "utf8");
   } catch {
-    return normalizeOrganizerLog(null);
+    return { log: normalizeOrganizerLog(null), unreadable: false };
   }
   if (text.length > MAX_ORGANIZER_LOG_BYTES) {
-    /*
-     * Do not treat an oversized log as an empty one: the next pass would then
-     * rewrite it and lose every entry. Surface it and keep the file as it is.
-     */
     try {
       ctx.logger?.warn?.("workspace-studio: the organizer log exceeds the read limit; the history was not loaded.");
     } catch {
       void 0;
     }
-    return normalizeOrganizerLog(null);
+    return { log: normalizeOrganizerLog(null), unreadable: true };
   }
   try {
-    return normalizeOrganizerLog(JSON.parse(text));
+    return { log: normalizeOrganizerLog(JSON.parse(text)), unreadable: false };
   } catch {
-    return normalizeOrganizerLog(null);
+    return { log: normalizeOrganizerLog(null), unreadable: true };
   }
 }
 
+function readOrganizerLog(ctx) {
+  return readOrganizerLogState(ctx).log;
+}
+
 function writeOrganizerLog(ctx, log) {
-  writeJsonFile(organizerLogPath(ctx), log);
+  writeJsonAtomic(organizerLogPath(ctx), log);
 }
 
 /*
@@ -386,7 +358,19 @@ function organizerWorkspaces(ctx) {
 }
 
 function organizerPlan(ctx) {
-  return readStoredDocument(ctx) ?? defaultDocument();
+  const stored = readStoredDocument(ctx);
+  if (stored !== null) return stored;
+  /*
+   * Treat a corrupt or oversized store as an error instead of silently using
+   * the packaged defaults: a pass would otherwise rewrite the user's plan with
+   * a fresh one, destroying whatever the unreadable file still held.
+   */
+  if (existsSync(storePath(ctx))) {
+    throw new Error(
+      "The saved sections could not be read, so the organizer did not run. Repair or remove sections.json first."
+    );
+  }
+  return defaultDocument();
 }
 
 function resolveOrganizerRoute(ctx) {
@@ -406,6 +390,9 @@ function organizerPayload(ctx, runtime) {
   const config = readOrganizerConfig(ctx);
   const log = readOrganizerLog(ctx);
   return {
+    // The plan revision after any write done by the pass/undo, so the browser
+    // can keep saving from the plan it just adopted.
+    revision: planRevision(ctx),
     config: {
       enabled: config.enabled,
       intervalMinutes: config.intervalMinutes,
@@ -456,6 +443,11 @@ function errorMessage(error) {
   return message.length > 400 ? `${message.slice(0, 400)}…` : message;
 }
 
+/** Status for a handler failure: an oversized body is 413, anything else 400. */
+function httpStatusFor(error) {
+  return /too large/i.test(errorMessage(error)) ? 413 : 400;
+}
+
 /**
  * One organizing pass: read the sidebar, ask the default model for a plan,
  * validate it against the real workspace list, and persist it with a log entry
@@ -466,6 +458,7 @@ async function runOrganizerPass(ctx, runtime, trigger) {
   runtime.running = true;
   runtime.startedAt = Date.now();
   const startedAt = Date.now();
+  let model = "";
   try {
     const llm = ctx.get("llm");
     if (!llm || typeof llm.prepareCall !== "function") {
@@ -475,7 +468,7 @@ async function runOrganizerPass(ctx, runtime, trigger) {
     if (route === null) {
       throw new Error("No default model is selected. Choose a default model in Settings first.");
     }
-    const model = `${route.provider}/${route.model}`;
+    model = `${route.provider}/${route.model}`;
     const config = readOrganizerConfig(ctx);
     const workspaces = organizerWorkspaces(ctx);
     if (workspaces.length === 0) {
@@ -490,7 +483,21 @@ async function runOrganizerPass(ctx, runtime, trigger) {
       return { status: "noop", summary: "No workspaces to organize yet.", model };
     }
     const plan = organizerPlan(ctx);
+    /*
+     * Refuse before spending model tokens: a pass appends to this log, and
+     * appending to an unreadable file would replace it and drop the undo
+     * snapshots it still holds.
+     */
+    const logState = readOrganizerLogState(ctx);
+    if (logState.unreadable) {
+      throw new Error(
+        "The organizer change log could not be read, so the pass did not run. Repair or remove organizer-log.json first."
+      );
+    }
     const revisionBeforeRun = planRevision(ctx);
+    // The fingerprint belongs to the plan actually on disk, so a no-op pass
+    // records the same value the scheduler compares against next time.
+    const fingerprintBeforeRun = workspaceFingerprint(plan, workspaces);
     const prompt = buildOrganizerPrompt({ plan, workspaces, protectPinned: config.protectPinned });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(new Error("The organizer request timed out.")), ORGANIZER_TIMEOUT_MS);
@@ -543,7 +550,6 @@ async function runOrganizerPass(ctx, runtime, trigger) {
     const validIds = new Set(workspaces.map((workspace) => workspace.id));
     const titles = new Map(workspaces.map((workspace) => [workspace.id, workspace.title]));
     const changes = diffPlans(plan, nextPlan, (id) => titles.get(id) ?? "", validIds);
-    const signature = workspaceFingerprint(nextPlan, workspaces);
     const nowIso = new Date().toISOString();
     if (changes.length === 0) {
       saveOrganizerOutcome(
@@ -554,7 +560,7 @@ async function runOrganizerPass(ctx, runtime, trigger) {
           lastSummary: "No changes needed.",
           lastError: "",
           lastModel: model,
-          lastSignature: signature
+          lastSignature: fingerprintBeforeRun
         },
         { protectPinned: config.protectPinned }
       );
@@ -563,8 +569,14 @@ async function runOrganizerPass(ctx, runtime, trigger) {
     if (planRevision(ctx) !== revisionBeforeRun) {
       throw new Error("The sections changed while the organizer was working. Run it again.");
     }
+    const signature = workspaceFingerprint(nextPlan, workspaces);
     writeStoredDocument(ctx, nextPlan);
-    const summary = proposal.summary !== "" ? proposal.summary : describeChanges(changes);
+    /*
+     * Derive the log summary from the diff, not from the model's own sentence:
+     * a model regularly describes moves that reconciliation dropped (duplicate
+     * or unknown ids), which made the log claim changes that never happened.
+     */
+    const summary = describeChanges(changes);
     const entry = {
       id: `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       at: nowIso,
@@ -586,7 +598,7 @@ async function runOrganizerPass(ctx, runtime, trigger) {
      * sidebar never changes without a record the user (and Undo) can see.
      */
     try {
-      writeOrganizerLog(ctx, appendOrganizerEntry(readOrganizerLog(ctx), entry));
+      writeOrganizerLog(ctx, appendOrganizerEntry(logState.log, entry));
     } catch (logError) {
       try {
         writeStoredDocument(ctx, plan);
@@ -622,7 +634,7 @@ async function runOrganizerPass(ctx, runtime, trigger) {
         lastStatus: "error",
         lastSummary: "",
         lastError: message,
-        lastModel: ""
+        lastModel: model
       });
     } catch {
       void 0;
@@ -657,7 +669,11 @@ function canonicalPlan(document) {
 
 /** Restore the plan snapshot taken before one logged pass. */
 function undoOrganizerEntry(ctx, entryId) {
-  const log = readOrganizerLog(ctx);
+  const logState = readOrganizerLogState(ctx);
+  if (logState.unreadable) {
+    return { status: 500, error: "The organizer change log could not be read, so Undo is unavailable." };
+  }
+  const log = logState.log;
   const index = log.entries.findIndex((entry) => entry.id === entryId);
   if (index < 0) return { status: 404, error: "That change is no longer in the log." };
   const entry = log.entries[index];
@@ -789,7 +805,7 @@ function admitOwner(ctx, request, response, json) {
 function registerOrganizer(ctx, runtime) {
   const webServer = ctx.get("webServer");
   if (!webServer || typeof webServer.register !== "function") return () => {};
-  const json = organizerJson;
+  const json = sendJson;
   const disposeSettings = webServer.register({
     kind: "exact",
     path: "/api/workspace-studio/organizer",
@@ -817,7 +833,7 @@ function registerOrganizer(ctx, runtime) {
         response.writeHead(405);
         response.end();
       } catch (error) {
-        json(response, /too large/i.test(errorMessage(error)) ? 413 : 400, { error: errorMessage(error) });
+        json(response, httpStatusFor(error), { error: errorMessage(error) });
       }
     }
   });
@@ -892,7 +908,7 @@ function registerOrganizer(ctx, runtime) {
         }
         json(response, 200, { ...organizerPayload(ctx, runtime), plan: result.plan });
       } catch (error) {
-        json(response, /too large/i.test(errorMessage(error)) ? 413 : 400, { error: errorMessage(error) });
+        json(response, httpStatusFor(error), { error: errorMessage(error) });
       }
     }
   });
@@ -903,7 +919,7 @@ function registerOrganizer(ctx, runtime) {
   };
 }
 
-function organizerJson(response, status, body) {
+function sendJson(response, status, body) {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store"
@@ -917,14 +933,7 @@ export function apply(ctx) {
     const webServer = ctx.get("webServer");
     if (!webServer || typeof webServer.register !== "function") return () => {};
 
-
-    const json = (response, status, body) => {
-      response.writeHead(status, {
-        "content-type": "application/json; charset=utf-8",
-        "cache-control": "no-store"
-      });
-      response.end(JSON.stringify(body));
-    };
+    const json = sendJson;
 
     const dispose = webServer.register({
       kind: "exact",
@@ -1003,9 +1012,7 @@ export function apply(ctx) {
           response.writeHead(405);
           response.end();
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          const status = /too large/i.test(message) ? 413 : 400;
-          json(response, status, { error: message });
+          json(response, httpStatusFor(error), { error: errorMessage(error) });
         }
       }
     });
@@ -1053,8 +1060,7 @@ export function apply(ctx) {
           await workspace.attachSession(sessionId);
           json(response, 200, { ok: true, workspaceId: workspace.id });
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          json(response, /too large/i.test(message) ? 413 : 400, { error: message });
+          json(response, httpStatusFor(error), { error: errorMessage(error) });
         }
       }
     });
@@ -1121,9 +1127,7 @@ export function apply(ctx) {
           writeBranches(ctx, branches);
           json(response, 200, { ok: true, workspaceId: workspace.id });
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          const status = /too large/i.test(message) ? 413 : 400;
-          json(response, status, { error: message });
+          json(response, httpStatusFor(error), { error: errorMessage(error) });
         }
       }
     });

@@ -93,16 +93,17 @@ pass; an idle sidebar costs nothing. **Run now** always runs immediately. **Keep
 Pinned untouched** locks the `Pinned` section's workspaces, name, appearance
 and position.
 
-Every applied pass is recorded in **Recent changes** with its summary, model,
-duration, token usage, and a readable list of moves, renames, additions,
-removals and reorders. **Undo** restores the exact plan from before that pass
+Every applied pass is recorded in **Recent changes** with a summary derived from
+the actual diff, model, duration, token usage, and a readable list of moves,
+renames, additions, removals and reorders. **Undo** restores the exact plan from before that pass
 and tells the organizer not to re-apply the same change. The log keeps the
 latest 40 applied passes at
 `plugin-data/dsh-workspace-studio/organizer-log.json`; settings live in
 `organizer.json`.
 
-Workspace titles, paths and the section plan are sent to the configured default
-model on each pass; everything else stays on the host. A failed pass leaves the
+Workspace titles, paths, the section plan and its auto-placement rules are sent
+to the configured default model on each pass; everything else stays on the
+host. A failed pass leaves the
 plan untouched and reports the reason in **Last pass**.
 
 ## Move to workspace

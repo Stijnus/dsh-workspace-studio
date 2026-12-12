@@ -3847,11 +3847,11 @@ window.__ModuleLoader__.load({
 			if (editor.tab === "ai") renderOrganizerTab();
 		}
 
-		function ensureOrganizerData(force = false) {
+		function loadOrganizerData({ force = false, silent = false } = {}) {
 			if (!editor || editor.organizerLoading) return;
-			if (!force && (editor.organizer !== null || editor.organizerFailed)) return;
+			if (!force && !silent && (editor.organizer !== null || editor.organizerFailed)) return;
 			editor.organizerLoading = true;
-			editor.organizerFailed = false;
+			if (!silent) editor.organizerFailed = false;
 			fetch(ORGANIZER_ENDPOINT, { cache: "no-store", credentials: "same-origin" })
 				.then((response) => {
 					if (!response.ok) throw new Error(`The AI organizer is unavailable (${response.status}).`);
@@ -3860,39 +3860,49 @@ window.__ModuleLoader__.load({
 				.then((data) => {
 					if (!editor) return;
 					editor.organizerLoading = false;
+					const unchanged = editor.organizer !== null && JSON.stringify(editor.organizer) === JSON.stringify(data);
 					editor.organizer = data;
 					organizerData = data;
-					if (editor.tab === "ai") renderOrganizerTab();
+					// A silent refresh is a poll: leave the DOM alone unless the
+					// payload actually changed, or it would rebuild the panel every
+					// few seconds and steal focus from the controls.
+					if (!silent || !unchanged) {
+						if (editor.tab === "ai") renderOrganizerTab();
+					}
 				})
 				.catch((error) => {
 					if (!editor) return;
 					editor.organizerLoading = false;
+					if (silent) return;
 					editor.organizerFailed = true;
 					editor.organizer = null;
 					setOrganizerStatus(organizerErrorText(error), true);
 				});
 		}
 
+		function ensureOrganizerData(force = false) {
+			loadOrganizerData({ force });
+		}
+
 		function refreshOrganizerData() {
-			if (!editor || editor.organizerLoading) return;
-			editor.organizerLoading = true;
-			fetch(ORGANIZER_ENDPOINT, { cache: "no-store", credentials: "same-origin" })
-				.then((response) => {
-					if (!response.ok) throw new Error(`The AI organizer is unavailable (${response.status}).`);
-					return response.json();
-				})
-				.then((data) => {
-					if (!editor) return;
-					editor.organizerLoading = false;
-					const previous = editor.organizer === null ? "" : JSON.stringify(editor.organizer);
-					if (previous === JSON.stringify(data)) return;
-					editor.organizer = data;
-					organizerData = data;
-					if (editor.tab === "ai") renderOrganizerTab();
-				})
-				.catch(() => {
-					if (editor) editor.organizerLoading = false;
-				});
+			loadOrganizerData({ silent: true });
+		}
+
+		/** Adopt the refreshed organizer payload. */
+		function adoptOrganizerPayload(body) {
+			if (!editor || body === null || typeof body !== "object") return;
+			editor.organizer = { config: body.config, state: body.state, entries: body.entries };
+			organizerData = editor.organizer;
+		}
+
+		/**
+		 * Record the plan revision only when the matching plan was adopted.
+		 * On an error or no-op pass the client still holds the old plan, so
+		 * trusting the newer revision would let its next save overwrite the
+		 * change that made the pass fail.
+		 */
+		function rememberOrganizerRevision(body) {
+			if (typeof body?.revision === "string") serverRevision = body.revision;
 		}
 
 		function saveOrganizerSettings(patch) {
@@ -3982,11 +3992,10 @@ window.__ModuleLoader__.load({
 					if (body === null) throw new Error(`The organizer request failed (${response.status}).`);
 					if (!response.ok) throw new Error(body.error ?? `The organizer request failed (${response.status}).`);
 					if (!editor) return;
-					editor.organizer = { config: body.config, state: body.state, entries: body.entries };
-					organizerData = editor.organizer;
+					adoptOrganizerPayload(body);
 					const result = body.result ?? { status: "error", error: "The organizer returned no result." };
 					if (result.status === "applied") {
-						adoptOrganizerPlan(result.plan);
+						if (adoptOrganizerPlan(result.plan)) rememberOrganizerRevision(body);
 						setOrganizerStatus(result.summary === "" ? "Sections updated." : result.summary, false);
 						notifyMenu(pluginCtx, "Sidebar sections organized", true);
 					} else if (result.status === "noop") {
@@ -4027,9 +4036,8 @@ window.__ModuleLoader__.load({
 					if (body === null) throw new Error(`The undo request failed (${response.status}).`);
 					if (!response.ok) throw new Error(body.error ?? `The undo request failed (${response.status}).`);
 					if (!editor) return;
-					editor.organizer = { config: body.config, state: body.state, entries: body.entries };
-					organizerData = editor.organizer;
-					if (body.plan) adoptOrganizerPlan(body.plan);
+					adoptOrganizerPayload(body);
+					if (body.plan && adoptOrganizerPlan(body.plan)) rememberOrganizerRevision(body);
 					setOrganizerStatus("Change undone.", false);
 					notifyMenu(pluginCtx, "Organizer change undone", true);
 				})
@@ -4187,7 +4195,8 @@ window.__ModuleLoader__.load({
 			const intervalSelect = document.createElement("select");
 			intervalSelect.className = "dsh-sec-ai-select";
 			intervalSelect.setAttribute("aria-label", "Automatic organizer interval");
-			intervalSelect.disabled = !config.enabled;
+			// The cadence can be chosen while automatic passes are off, so the
+			// setting is ready when they are switched back on.
 			for (const minutes of ORGANIZER_INTERVALS) {
 				const option = document.createElement("option");
 				option.value = String(minutes);
@@ -4262,10 +4271,11 @@ window.__ModuleLoader__.load({
 
 			const nextLine = document.createElement("div");
 			nextLine.className = "dsh-sec-log-meta";
-			nextLine.textContent =
-				config.enabled && typeof state.nextRunAt === "string" && state.nextRunAt !== ""
+			nextLine.textContent = !config.enabled
+				? "Automatic passes are off."
+				: typeof state.nextRunAt === "string" && state.nextRunAt !== ""
 					? `Next automatic pass ${relativeTime(state.nextRunAt)}.`
-					: "Automatic passes are off.";
+					: "The next pass is scheduled after the organizer runs once.";
 			runCard.append(nextLine);
 
 			if (editor.organizerStatus !== "") {

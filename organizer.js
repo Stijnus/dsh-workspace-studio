@@ -184,7 +184,7 @@ export function workspaceFingerprint(plan, workspaces) {
 
 const SYSTEM_PROMPT = [
   "You organize the Workspaces sidebar of DeepSeek Harness, a coding agent app.",
-  "The sidebar lists project directories (workspaces). The user groups them into named, collapsible sections that act as folders. You receive the current sections and every workspace, and you return a tidier section plan.",
+  "The sidebar lists project directories (workspaces). The user groups them into named, collapsible sections that act as folders. You receive the current sections, the auto-placement rules, and every workspace, and you return a tidier section plan.",
   "",
   "Goals:",
   "- Group related projects: same product, repository family, client, or purpose.",
@@ -193,7 +193,10 @@ const SYSTEM_PROMPT = [
   "- Put the most important or most active groups near the top.",
   "- Keep an existing section id when you keep or rename that section. Invent a short lowercase id only for a genuinely new section.",
   "- Add an icon (one emoji) and an accent colour (#rrggbb) only when it helps scanning; otherwise use an empty string.",
+  "- Keep an existing section's icon and colour unless there is a clear reason to change them, and do not restyle a section you are otherwise leaving alone.",
   "- Prefer stability. If the current grouping already makes sense, return it unchanged. Move a workspace only when it clearly belongs elsewhere.",
+  "- Auto-placement rules file matching workspaces into a section. Keep the target section and its id so those rules keep working.",
+  `- Stay within ${MAX_PROPOSAL_SECTIONS} sections and ${MAX_SECTION_NAME} characters per section name.`,
   "- Sections marked \"locked\": true must be returned exactly as given: same id, name, icon, colour, workspace ids, and the same position among the other sections.",
   "",
   "Output rules:",
@@ -201,7 +204,7 @@ const SYSTEM_PROMPT = [
   "- Put every workspace id exactly once across all sections.",
   "- Never invent workspace ids and never drop a workspace.",
   "- Use this shape:",
-  '{"summary":"one sentence, at most 140 characters","sections":[{"id":"plugins","name":"DSH plugins","icon":"🔌","color":"#4d6bfe","workspaceIds":["id1","id2"]}]}'
+  '{"sections":[{"id":"plugins","name":"DSH plugins","icon":"🔌","color":"#4d6bfe","workspaceIds":["id1","id2"]}]}'
 ].join("\n");
 
 /**
@@ -223,6 +226,11 @@ export function buildOrganizerPrompt({ plan, workspaces, protectPinned }) {
   });
   const payload = {
     sections,
+    // Rules are not the organizer's to change, but naming their target sections
+    // stops it from deleting a section the user's auto-placement depends on.
+    rules: (Array.isArray(plan?.rules) ? plan.rules : [])
+      .filter((rule) => rule !== null && typeof rule === "object")
+      .map((rule) => ({ pattern: String(rule.pattern ?? ""), sectionId: String(rule.sectionId ?? "") })),
     workspaces: (Array.isArray(workspaces) ? workspaces : []).map((workspace) => ({
       id: String(workspace.id ?? ""),
       title: String(workspace.title ?? ""),
@@ -240,7 +248,18 @@ export function buildOrganizerPrompt({ plan, workspaces, protectPinned }) {
  * @param {string} text - Raw model output.
  */
 export function parseOrganizerReply(text) {
-  const reply = extractJsonObject(text);
+  const scan = scanJsonObjects(text);
+  /*
+   * Prefer the first object that actually carries a sections array. A model
+   * that wraps the plan in an envelope, or mentions an example object in prose,
+   * should not make the real plan unreachable.
+   */
+  const reply =
+    scan.objects.find((item) => Array.isArray(item?.sections) && item.sections.length > 0) ??
+    scan.objects.find((item) => Array.isArray(item?.sections)) ??
+    scan.objects[0] ??
+    null;
+  if (reply === null) throw new Error(scan.error);
   const rawSections = Array.isArray(reply?.sections) ? reply.sections : null;
   if (rawSections === null) {
     throw new Error("The organizer reply did not contain a sections array.");
@@ -287,6 +306,16 @@ export function buildOrganizerPlan({ proposal, currentPlan, workspaces, protectP
   if (known.size === 0) throw new Error("There are no workspaces to organize.");
 
   const currentSections = Array.isArray(currentPlan?.sections) ? currentPlan.sections : [];
+  /*
+   * Section ids that already exist may contain characters the organizer's own
+   * id pattern rejects. Reusing such an id verbatim keeps the section (and its
+   * collapsed state and rules) stable instead of turning it into remove+add.
+   */
+  const existingSectionIds = new Set(
+    currentSections
+      .map((section) => (typeof section?.id === "string" ? section.id : ""))
+      .filter((id) => id !== "")
+  );
   const lockedSection =
     protectPinned === true
       ? currentSections.find((section) => section.id === PINNED_SECTION_ID) ?? null
@@ -305,7 +334,7 @@ export function buildOrganizerPlan({ proposal, currentPlan, workspaces, protectP
       lockedProposalIndex = working.length;
       continue;
     }
-    const id = uniqueSectionId(rawId, raw.name, reserved);
+    const id = uniqueSectionId(rawId, raw.name, reserved, existingSectionIds);
     const name = sectionName(raw.name);
     const icon = sectionIcon(raw.icon);
     const color = sectionColor(raw.color);
@@ -651,14 +680,27 @@ function snapshotPlan(value) {
   return { version: 1, sections, collapsed, rules };
 }
 
-function uniqueSectionId(rawId, rawName, reserved) {
-  const cleaned = typeof rawId === "string" ? rawId.trim().slice(0, 64) : "";
-  let base = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(cleaned) ? cleaned : slugify(rawName) || "section";
-  if (reserved.has(base)) base = `${base}-2`;
+const SECTION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/**
+ * Pick a section id that is free in `reserved`, keeping a proposed id when it
+ * is either already in use by this plan or well formed. Numeric suffixes keep
+ * the id within the host plan schema's 64-character cap.
+ *
+ * @param {string} rawId - proposed id.
+ * @param {string} rawName - proposed name, used to derive an id when needed.
+ * @param {Set<string>} reserved - ids already claimed; the result is added.
+ * @param {Set<string>} existingIds - ids that exist in the current plan.
+ */
+function uniqueSectionId(rawId, rawName, reserved, existingIds) {
+  const cleaned = typeof rawId === "string" ? rawId.trim().slice(0, MAX_SECTION_NAME) : "";
+  const keepProposed = cleaned !== "" && (existingIds.has(cleaned) || SECTION_ID_PATTERN.test(cleaned));
+  const base = keepProposed ? cleaned : slugify(rawName) || "section";
   let id = base;
   let counter = 2;
   while (reserved.has(id)) {
-    id = `${base}-${counter}`;
+    const suffix = `-${counter}`;
+    id = `${base.slice(0, Math.max(1, MAX_SECTION_NAME - suffix.length))}${suffix}`;
     counter += 1;
   }
   reserved.add(id);
@@ -666,7 +708,7 @@ function uniqueSectionId(rawId, rawName, reserved) {
 }
 
 function sectionName(value) {
-  const name = truncated(value, MAX_SECTION_NAME);
+  const name = truncatedCodePoints(value, MAX_SECTION_NAME);
   return name === "" ? "Untitled section" : name;
 }
 
@@ -705,14 +747,60 @@ function slugify(value) {
     .slice(0, 40);
 }
 
-function extractJsonObject(text) {
-  if (typeof text !== "string") throw new Error("The organizer reply was empty.");
+/**
+ * Collect every balanced top-level JSON object in a model reply. Small models
+ * sometimes wrap the plan in prose or emit an example object before the real
+ * one, so scanning all candidates is more useful than trusting the first `{`.
+ *
+ * @param {string} text - raw model output.
+ * @returns {{objects: Array<object>, error: string}} parsed objects and the
+ *   reason the scan failed when it found none.
+ */
+function scanJsonObjects(text) {
+  if (typeof text !== "string") {
+    return { objects: [], error: "The organizer reply was empty." };
+  }
   let source = text.trim();
-  if (source === "") throw new Error("The organizer reply was empty.");
+  if (source === "") {
+    return { objects: [], error: "The organizer reply was empty." };
+  }
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(source);
   if (fenced !== null) source = fenced[1].trim();
-  const start = source.indexOf("{");
-  if (start < 0) throw new Error("The organizer reply did not contain a JSON object.");
+  if (source === "") {
+    return { objects: [], error: "The organizer reply was empty." };
+  }
+  if (source.indexOf("{") < 0) {
+    return { objects: [], error: "The organizer reply did not contain a JSON object." };
+  }
+  const objects = [];
+  let sawComplete = false;
+  let parseError = null;
+  for (let start = source.indexOf("{"); start >= 0; start = source.indexOf("{", start + 1)) {
+    const end = balancedObjectEnd(source, start);
+    if (end < 0) continue;
+    sawComplete = true;
+    try {
+      objects.push(JSON.parse(source.slice(start, end + 1)));
+    } catch (error) {
+      if (parseError === null) parseError = error;
+    }
+  }
+  if (objects.length > 0) return { objects, error: "" };
+  if (sawComplete) {
+    const message = parseError instanceof Error ? parseError.message : String(parseError);
+    return { objects: [], error: `The organizer reply was not valid JSON (${message}).` };
+  }
+  return { objects: [], error: "The organizer reply ended before the JSON object was complete." };
+}
+
+/**
+ * Index of the `}` that closes the object opening at `start`, or -1 when the
+ * object is unfinished. Braces inside JSON strings do not count.
+ *
+ * @param {string} source
+ * @param {number} start
+ */
+function balancedObjectEnd(source, start) {
   let depth = 0;
   let inString = false;
   let escaped = false;
@@ -731,18 +819,10 @@ function extractJsonObject(text) {
     if (character === "{") depth += 1;
     else if (character === "}") {
       depth -= 1;
-      if (depth === 0) {
-        const candidate = source.slice(start, index + 1);
-        try {
-          return JSON.parse(candidate);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          throw new Error(`The organizer reply was not valid JSON (${message}).`);
-        }
-      }
+      if (depth === 0) return index;
     }
   }
-  throw new Error("The organizer reply ended before the JSON object was complete.");
+  return -1;
 }
 
 function isoOrNull(value) {

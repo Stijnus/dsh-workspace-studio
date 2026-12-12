@@ -149,16 +149,17 @@ above; **AI organizer** configures a background pass over the same plan.
 
 ### What a pass does
 
-The host half collects the current plan plus every workspace (display title,
-directory path, session count), builds a compact prompt, and calls the profile's
-default model through `ctx.llm.prepareCall` with the default route. The call pins
-the model's lowest advertised reasoning effort and a generous output budget,
-because reasoning tokens are paid from the same budget as the JSON, and a reply
-cut off by the budget is reported as truncation instead of a parse failure. The
-model is asked for one JSON object: a one-sentence summary and a section list
-(invented ids, names up to the host plan's 64 characters, optional emoji icon,
-optional `#rrggbb` accent, and workspace ids). The reply is parsed defensively; the host then reconciles it
-against reality:
+The host half collects the current plan, its auto-placement rules and every
+workspace (display title, directory path, session count), builds a compact
+prompt, and calls the profile's default model through `ctx.llm.prepareCall`
+with the default route. The call pins the model's lowest advertised reasoning
+effort and a generous output budget, because reasoning tokens are paid from the
+same budget as the JSON, and a reply cut off by the budget is reported as
+truncation instead of a parse failure. The model is asked for one JSON object
+holding a section list (invented ids, names up to the host plan's 64 characters,
+optional emoji icon, optional `#rrggbb` accent, and workspace ids). The reply is
+parsed defensively: a plan wrapped in prose or preceded by an example object is
+still found; the host then reconciles it against reality:
 
 - unknown workspace ids are dropped, duplicate ids are kept once, and a
   workspace missing from the reply stays in the section it came from (or in
@@ -176,9 +177,12 @@ against reality:
 
 The reconciled plan is diffed against the current plan. Section additions,
 removals, renames, appearance changes, section/workspace reorders and workspace
-moves each become a change record. If the change list is empty the run is a
-no-op and writes nothing. Otherwise the plan is saved through the same atomic
-writer as the editor, and a log entry with before/after snapshots is appended.
+moves each become a change record. The log summary is generated from that diff,
+not from the model's own narrative, so it never claims a move that validation
+dropped. If the change list is empty the run is a no-op and writes nothing.
+Otherwise the plan is saved through the same atomic writer as the editor, and a
+log entry with before/after snapshots is appended. A no-op records the
+fingerprint of the unchanged plan, so the scheduler does not repeat the call.
 
 ### Scheduling and cost
 
@@ -196,7 +200,7 @@ stores its error and the plan is unchanged.
 
 `organizer-log.json` keeps the newest 40 applied passes. Each entry stores the
 id, timestamp, trigger (automatic/manual), model, duration, token usage,
-summary, change records and the complete `before`/`after` plans. The browser
+deterministic summary, change records and the complete `before`/`after` plans. The browser
 receives the entries without the plan snapshots. **Undo** POSTs the entry id;
 the host restores `before` through the normal plan writer, marks the entry
 `undoneAt`, and records the restored plan's fingerprint so the next automatic
@@ -204,7 +208,9 @@ pass does not immediately re-apply the same change. An entry can be undone once,
 and only while the live plan still equals that entry's `after` snapshot: undoing
 an older pass after later edits or passes would silently discard them, so the
 host answers 409 instead. The plan and its log entry are written together; if the
-log write fails the previous plan is restored and the pass reports an error.
+log write fails the previous plan is restored and the pass reports an error. A
+corrupt or oversized log is never treated as empty: the pass and Undo refuse it
+and leave the file untouched, so its snapshots are not silently discarded.
 
 ### Live updates
 
@@ -234,6 +240,8 @@ organizer status and log every six seconds.
   `{status, summary, error, plan?}` plus the refreshed organizer payload.
 - `POST /api/workspace-studio/organizer/undo` with `{id}` — restores that
   entry's plan and returns the refreshed payload plus the restored plan.
+- Both responses carry the new plan `revision`, so the browser can keep saving
+  from the plan it just adopted without a stale-revision round trip.
 
 ## Moving a conversation
 

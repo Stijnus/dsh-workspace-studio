@@ -83,7 +83,9 @@ test("the prompt marks Pinned as locked and lists every workspace", () => {
   assert.equal(payload.sections[0].locked, true);
   assert.equal(payload.sections[1].locked, undefined);
   assert.deepEqual(payload.workspaces.map((workspace) => workspace.id), ["ws-a", "ws-b", "ws-c"]);
+  assert.deepEqual(payload.rules, [{ pattern: "Alpha", sectionId: "pinned" }]);
   assert.match(prompt.system, /exactly one JSON object/);
+  assert.match(prompt.system, /Auto-placement rules/);
 
   const unlocked = buildOrganizerPrompt({ plan: basePlan, workspaces, protectPinned: false });
   assert.equal(JSON.parse(unlocked.user).sections[0].locked, undefined);
@@ -352,13 +354,16 @@ test("a run applies the proposed plan, logs it, and can be undone", async () => 
   assert.equal(runResponse.result.body.result.status, "applied");
   assert.ok(runResponse.result.body.result.plan);
   assert.equal(runResponse.result.body.entries.length, 1);
-  assert.equal(runResponse.result.body.entries[0].summary, "Filed Gamma with the plugins.");
+  assert.equal(
+    runResponse.result.body.entries[0].summary,
+    "Moved 1 workspace, renamed 1 section and updated 1 section."
+  );
   assert.equal(runResponse.result.body.entries[0].changes.length, 3);
 
   const stored = JSON.parse(readFileSync(storePath, "utf8"));
   assert.equal(stored.sections[1].name, "DSH plugins");
   assert.deepEqual(stored.sections[1].ids, ["ws-b", "ws-c"]);
-  assert.ok(readFileSync(logPath, "utf8").includes("Filed Gamma"));
+  assert.ok(readFileSync(logPath, "utf8").includes("Moved 1 workspace"));
 
   const log = JSON.parse(readFileSync(logPath, "utf8"));
   assert.equal(log.entries[0].tokens.inputTokens, 120);
@@ -368,6 +373,11 @@ test("a run applies the proposed plan, logs it, and can be undone", async () => 
   await undo(call("POST", JSON.stringify({ id: log.entries[0].id })), undoResponse);
   assert.equal(undoResponse.result.code, 200);
   assert.ok(undoResponse.result.body.plan);
+  assert.notEqual(
+    undoResponse.result.body.revision,
+    runResponse.result.body.revision,
+    "undo writes the plan and must return the new revision"
+  );
   const restored = JSON.parse(readFileSync(storePath, "utf8"));
   assert.equal(restored.sections[1].name, "DSH Plugins");
   assert.deepEqual(restored.sections[1].ids, ["ws-b"]);
@@ -642,4 +652,160 @@ test("an oversized icon is truncated on a code-point boundary", () => {
   assert.equal(icon, "🔌🔌🔌🔌");
   assert.equal(icon.length, 8, "the host plan allows eight UTF-16 units");
   assert.doesNotMatch(icon, /[\uD800-\uDBFF]$/, "a truncated icon must not end in a lone surrogate");
+});
+
+test("colliding section ids stay inside the host's 64-character cap", () => {
+  const longId = "a".repeat(64);
+  const plan = buildOrganizerPlan({
+    proposal: {
+      sections: [
+        { id: longId, name: "One", ids: ["ws-a"] },
+        { id: longId, name: "Two", ids: ["ws-b"] },
+        { id: longId, name: "Three", ids: ["ws-c"] }
+      ]
+    },
+    currentPlan: { version: 1, sections: [], collapsed: [], rules: [] },
+    workspaces,
+    protectPinned: false
+  });
+  assert.equal(plan.sections[0].id, longId);
+  for (const section of plan.sections) assert.ok(section.id.length <= 64, section.id);
+  assert.equal(new Set(plan.sections.map((section) => section.id)).size, 3);
+});
+
+test("a section name is truncated on a code-point boundary", () => {
+  const plan = buildOrganizerPlan({
+    proposal: { sections: [{ id: "bulk", name: `${"a".repeat(63)}🔌`, ids: ["ws-a"] }] },
+    currentPlan: { version: 1, sections: [], collapsed: [], rules: [] },
+    workspaces,
+    protectPinned: false
+  });
+  const name = plan.sections[0].name;
+  assert.equal(name, "a".repeat(63), "the two-unit emoji does not fit in the 64-unit budget");
+  assert.doesNotMatch(name, /[\uD800-\uDBFF]$/, "a truncated name must not end in a lone surrogate");
+});
+
+test("keeps an existing section id that does not match the id pattern", () => {
+  const currentPlan = {
+    version: 1,
+    sections: [{ id: "my section", name: "Mine", icon: "", color: "", ids: ["ws-a"] }],
+    collapsed: ["my section"],
+    rules: [{ id: "rule-1", pattern: "a", sectionId: "my section" }]
+  };
+  const plan = buildOrganizerPlan({
+    proposal: { sections: [{ id: "my section", name: "Mine", ids: ["ws-a", "ws-b"] }] },
+    currentPlan,
+    workspaces,
+    protectPinned: false
+  });
+  assert.equal(plan.sections[0].id, "my section");
+  assert.deepEqual(plan.collapsed, ["my section"]);
+  assert.deepEqual(plan.rules, currentPlan.rules);
+});
+
+test("parses the plan after an earlier example object or prose braces", () => {
+  const text = `Use {"note":"context"} as a hint, {not json}.\n${JSON.stringify(appliedReply)}`;
+  const parsed = parseOrganizerReply(text);
+  assert.equal(parsed.sections.length, 2);
+  assert.deepEqual(parsed.sections[1].ids, ["ws-b", "ws-c"]);
+
+  const emptyExample = `{"sections":[]}\n${JSON.stringify(appliedReply)}`;
+  assert.equal(parseOrganizerReply(emptyExample).sections.length, 2);
+});
+
+test("a run response carries the revision the client must save from", async () => {
+  const { sections, run } = await harness({ llm: fakeLlm(appliedReply) });
+  await sections(call("POST", JSON.stringify(basePlan)), response());
+
+  const before = response();
+  await sections(call("GET", undefined, "/api/workspace-studio/sections?meta=1"), before);
+  const revisionBefore = before.result.body.revision;
+
+  const runResponse = response();
+  await run(call("POST"), runResponse);
+  assert.equal(runResponse.result.body.result.status, "applied");
+  const revisionAfter = runResponse.result.body.revision;
+  assert.equal(typeof revisionAfter, "string");
+  assert.notEqual(revisionAfter, revisionBefore, "the run writes the plan and must mint a new revision");
+
+  const meta = response();
+  await sections(call("GET", undefined, "/api/workspace-studio/sections?meta=1"), meta);
+  assert.equal(meta.result.body.revision, revisionAfter, "the client can save from the returned revision");
+});
+
+test("a no-op pass records the fingerprint of the unchanged plan", async () => {
+  const { sections, run, settingsPath } = await harness({ llm: fakeLlm(noopReply) });
+  await sections(call("POST", JSON.stringify(basePlan)), response());
+  const runResponse = response();
+  await run(call("POST"), runResponse);
+  assert.equal(runResponse.result.body.result.status, "noop");
+
+  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+  assert.equal(settings.lastSignature, workspaceFingerprint(basePlan, workspaces));
+});
+
+test("a corrupt sections store blocks a pass instead of organising the defaults", async () => {
+  const { sections, run, storePath } = await harness({ llm: fakeLlm(appliedReply) });
+  await sections(call("POST", JSON.stringify(basePlan)), response());
+  writeFileSync(storePath, "{not json");
+
+  const runResponse = response();
+  await run(call("POST"), runResponse);
+  assert.equal(runResponse.result.body.result.status, "error");
+  assert.match(runResponse.result.body.result.error, /could not be read/);
+  assert.equal(readFileSync(storePath, "utf8"), "{not json", "the unreadable store must be left untouched");
+});
+
+test("client remembers the organizer revision only when it adopts the plan", () => {
+  const source = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const helpers = source.slice(
+    source.indexOf("function adoptOrganizerPayload"),
+    source.indexOf("function saveOrganizerSettings")
+  );
+  assert.match(helpers, /function rememberOrganizerRevision/);
+  assert.match(helpers, /serverRevision = body\.revision/);
+
+  const run = source.slice(source.indexOf("function runOrganizerNow"), source.indexOf("function undoOrganizerChange"));
+  assert.match(run, /if \(adoptOrganizerPlan\(result\.plan\)\) rememberOrganizerRevision\(body\)/);
+  assert.equal(
+    run.match(/rememberOrganizerRevision\(body\)/g)?.length,
+    1,
+    "only the applied branch may trust the server revision"
+  );
+
+  const undo = source.slice(source.indexOf("function undoOrganizerChange"), source.indexOf("function organizerSwitch"));
+  assert.match(undo, /if \(body\.plan && adoptOrganizerPlan\(body\.plan\)\) rememberOrganizerRevision\(body\)/);
+});
+
+test("client fetches organizer state through a single loader", () => {
+  const source = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const section = source.slice(
+    source.indexOf("function loadOrganizerData"),
+    source.indexOf("function adoptOrganizerPayload")
+  );
+  assert.equal(section.match(/fetch\(ORGANIZER_ENDPOINT/g)?.length, 1);
+  assert.match(section, /function ensureOrganizerData/);
+  assert.match(section, /function refreshOrganizerData/);
+  assert.match(section, /loadOrganizerData\(\{ force \}\)/);
+  assert.match(section, /loadOrganizerData\(\{ silent: true \}\)/);
+});
+
+test("a corrupt change log blocks a pass instead of overwriting the history", async () => {
+  const h = await harness({ llm: fakeLlm(appliedReply) });
+  await h.sections(call("POST", JSON.stringify(basePlan)), response());
+  writeFileSync(h.logPath, "{broken");
+
+  const runResponse = response();
+  await h.run(call("POST"), runResponse);
+  assert.equal(runResponse.result.body.result.status, "error");
+  assert.match(runResponse.result.body.result.error, /change log could not be read/);
+  assert.equal(readFileSync(h.logPath, "utf8"), "{broken", "the unreadable log must be left untouched");
+
+  const stored = JSON.parse(readFileSync(h.storePath, "utf8"));
+  assert.equal(stored.sections[1].name, "DSH Plugins", "the plan must not change when the pass refuses");
+
+  const undoResult = response();
+  await h.undo(call("POST", JSON.stringify({ id: "run-1" })), undoResult);
+  assert.equal(undoResult.result.code, 500);
+  assert.match(undoResult.result.body.error, /change log could not be read/);
 });
