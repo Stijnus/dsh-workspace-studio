@@ -248,6 +248,7 @@ Best stills for a README hero / social card (1920×1080, same code path):
 * Toast placement is bottom-centre of the app window; the real client may put
   it bottom-centre of the page — verify against a real toast capture if one
   becomes available.
-* The final GIF/MP4 must stay under GitHub's README media expectations; a
-  1920×1080 H.264 at 42.6 s is far smaller than the current 5.3 MB GIF. Replace
-  `docs/demo.gif` only in the release step, with the Lead's sign-off.
+* The final MP4 must stay under GitHub's README media expectations; a
+  1920×1080 H.264 at 42.6 s is far smaller than the retired 5.3 MB GIF.
+  `docs/demo.mp4` is the release master and `docs/demo-hero.gif` is the inline
+  README trailer.

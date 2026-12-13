@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Removed the retired 5.3 MB `docs/demo.gif` from `main`. The published 0.3.5
+  README still embeds it, so the 0.3.5 npm page may show a broken demo image;
+  0.3.6 and later are unaffected.
+
 ## 0.3.8 — 2026-12-13
 
 ### Fixed
@@ -17,8 +25,8 @@
   and auto-placement rules, the AI organizer with per-pass undo, conversation
   moves, bulk organize, delete confirmation and the branch rail. The video is
   served from jsDelivr and stays out of the npm tarball.
-- The old demo GIF remains on `main` so already-published 0.3.5 READMEs do not
-  show a broken image; the current README no longer references it.
+- The old demo GIF was retained on `main` at release time for already-published
+  0.3.5 READMEs; see the 0.3.5 note below.
 
 ## 0.3.6 — 2026-12-13
 
@@ -33,6 +41,13 @@
 
 - npm now displays the English `README.md`; the Chinese translation is
   `README_zh-CN.md`, so npm's readme glob no longer picks it first.
+
+### Note
+
+- This version's npm README still embeds `docs/demo.gif`. That file was removed
+  from `main` after 0.3.8, so the 0.3.5 npm page may show a broken demo image.
+  0.3.6 and later use the inline trailer and full MP4 instead. The installed
+  package and plugin behavior are unaffected.
 
 ## 0.3.4 — 2026-12-13
 
