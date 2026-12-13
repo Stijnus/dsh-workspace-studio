@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.6 — 2026-12-13
+
+### Changed
+
+- Declare the package author (`stijnus`) so npm metadata matches the plugin
+  market listing.
+
 ## 0.3.5 — 2026-12-13
 
 ### Fixed

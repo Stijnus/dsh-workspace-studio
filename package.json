@@ -1,7 +1,8 @@
 {
   "name": "dsh-workspace-studio",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "Organize the DeepSeek Harness sidebar: group workspaces into collapsible sections with an AI organizer, move conversations between workspaces, bulk-organize a folder, and delete closed conversations.",
+  "author": "stijnus",
   "type": "module",
   "license": "MIT",
   "main": "index.js",
