@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.8 — 2026-12-13
+
+### Fixed
+
+- The README demo is now an inline 8-second trailer GIF linked to the full
+  42-second 1080p MP4. GitHub's README renderer strips `<video>`, so the 0.3.7
+  README displayed an empty demo block.
+
 ## 0.3.7 — 2026-12-13
 
 ### Changed

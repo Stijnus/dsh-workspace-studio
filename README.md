@@ -35,9 +35,9 @@ original stays archived.
 
 ## Demo
 
-<video src="https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo.mp4" poster="https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo-poster.jpg" controls muted playsinline width="100%"></video>
+[![Workspace studio · 8-second trailer](https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo-hero.gif)](https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo.mp4)
 
-<sub>Illustrative 42-second walkthrough · sections with live counts, collapse, drag-to-file, the sections editor and auto-placement rules, the AI organizer with per-pass undo, conversation moves, bulk organize, delete confirmation, and the branch rail. The full 1080p file is [docs/demo.mp4](docs/demo.mp4).</sub>
+<sub>8-second trailer · full 42-second 1080p tour: [docs/demo.mp4](https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo.mp4). Covers sections and live counts, collapse, drag-to-file, the sections editor and auto-placement rules, the AI organizer with per-pass undo, conversation moves, bulk organize, delete confirmation and the branch rail.</sub>
 
 [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
