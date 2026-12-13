@@ -115,7 +115,7 @@ entry for the latest published release. After npm confirms a new version,
 replace `plugins[0].versions` with a single entry:
 
 ```json
-{ "version": "<version>", "publishTimestamp": <unix seconds>, "source": { "type": "npm", "registry": "https://registry.npmjs.org/" }, "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0-0" } }
+{ "version": "<version>", "publishTimestamp": <unix seconds>, "source": { "type": "npm", "registry": "https://registry.npmjs.org/" }, "engines": { "dsh": ">=0.2.2-rc.5 <0.4.0-0" } }
 ```
 
 Use the exact publish time:

@@ -1,6 +1,6 @@
 # dsh-workspace-studio
 
-[English](./README.md) · [中文](./README.zh-CN.md)
+[English](./README.md) · [中文](./README_zh-CN.md)
 
 [![npm](https://img.shields.io/npm/v/dsh-workspace-studio)](https://www.npmjs.com/package/dsh-workspace-studio)
 [![release](https://github.com/Stijnus/dsh-workspace-studio/actions/workflows/release.yml/badge.svg)](https://github.com/Stijnus/dsh-workspace-studio/actions/workflows/release.yml)
@@ -177,7 +177,7 @@ AI 整理器默认开启，每 6 小时检查一次（可选 1、3、6、12 小�
 
 安装：`dsh plugin --profile web add dsh-workspace-studio`，然后重启 Harness。
 分区是 DOM 层的视图增强，宿主结构变化时可能失效，但移动、整理和删除操作不受影响。
-完整说明见 [README.zh-CN.md](./README.zh-CN.md)。
+完整说明见 [README_zh-CN.md](./README_zh-CN.md)。
 
 ## How it works
 
