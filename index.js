@@ -25,7 +25,7 @@ import { basename, dirname, isAbsolute, join, parse, sep } from 'node:path'
 
 export const name = 'workspace-studio-moves'
 
-export const inject = ['connection', 'webServer', 'workspaceRegistry', 'sessionPersistence', 'sessionQuery']
+export const inject = ['connection', 'connection.authentication', 'webServer', 'workspaceRegistry', 'sessionPersistence', 'sessionQuery']
 
 /** Same-origin endpoint the Client half posts to. */
 const ENDPOINT = '/api/workspace-studio/move'

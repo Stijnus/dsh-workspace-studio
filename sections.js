@@ -46,7 +46,7 @@ const DATA_DIR = "dsh-workspace-studio";
  * a fresh profile or an explicit reset.
  */
 export const name = "workspace-studio-sections";
-export const inject = ["webServer", "connection"];
+export const inject = ["webServer", "connection", "connection.authentication"];
 
 function resolveProfileDir(ctx) {
   try {
