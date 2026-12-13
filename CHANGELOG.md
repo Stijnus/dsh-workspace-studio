@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.7 — 2026-12-13
+
+### Changed
+
+- The README now starts with a 42-second 1080p feature tour rendered from the
+  real UI: sections and live counts, collapse, drag-to-file, the sections editor
+  and auto-placement rules, the AI organizer with per-pass undo, conversation
+  moves, bulk organize, delete confirmation and the branch rail. The video is
+  served from jsDelivr and stays out of the npm tarball.
+- The old demo GIF remains on `main` so already-published 0.3.5 READMEs do not
+  show a broken image; the current README no longer references it.
+
 ## 0.3.6 — 2026-12-13
 
 ### Changed
