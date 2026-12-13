@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4 — 2026-12-13
+
+### Changed
+
+- `engines.dsh` is widened to `>=0.2.2-rc.5 <0.4.0-0`, so a DSH 0.4 install can
+  use the plugin; the published 0.3.3 still declared `<0.3.0-0`.
+- The npm package no longer ships the 5.3 MB `docs/demo.gif`; the README loads
+  it from the repository. The packed size drops from ~5.4 MB to ~0.1 MB.
+
 ## 0.3.3 — 2026-12-12
 
 ### Changed
