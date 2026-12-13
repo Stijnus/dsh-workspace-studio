@@ -44,7 +44,7 @@
     "sections.json",
     "docs/DETAIL.md",
     "README.md",
-    "README.zh-CN.md",
+    "README_zh-CN.md",
     "CHANGELOG.md",
     "LICENSE",
     "scripts/registry-doctor.mjs"
