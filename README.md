@@ -35,9 +35,9 @@ original stays archived.
 
 ## Demo
 
-![Illustrative walkthrough: sections and the AI organizer](https://raw.githubusercontent.com/Stijnus/dsh-workspace-studio/main/docs/demo.gif?v=2)
+<video src="https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo.mp4" poster="https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo-poster.jpg" controls muted playsinline width="100%"></video>
 
-<sub>Illustrative walkthrough · sections and the AI organizer. The live sidebar follows your theme.</sub>
+<sub>Illustrative 42-second walkthrough · sections with live counts, collapse, drag-to-file, the sections editor and auto-placement rules, the AI organizer with per-pass undo, conversation moves, bulk organize, delete confirmation, and the branch rail. The full 1080p file is [docs/demo.mp4](docs/demo.mp4).</sub>
 
 [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
