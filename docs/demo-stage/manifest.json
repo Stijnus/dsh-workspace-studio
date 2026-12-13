@@ -1,0 +1,142 @@
+{
+  "_comment": "Real captures for the workspace-studio README demo (1440x900 CSS, DPR 2). Base layers are screenshots; menus/dialogs/toasts/fork chip are rebuilt natively by overlays.js. Hotspots are normalised to the 1440x900 viewport, calibrated from the captures; native controls resolve their own geometry from overlays.js.",
+  "viewport": {
+    "w": 1440,
+    "h": 900
+  },
+  "basePath": "",
+  "shots": {
+    "sidebarClean": {
+      "src": "shots/sidebar-clean.png"
+    },
+    "sidebarCollapsed": {
+      "src": "shots/sidebar-collapsed.png"
+    },
+    "sectionsEditor": {
+      "src": "shots/sections-editor.png"
+    },
+    "rules": {
+      "src": "shots/rules.png"
+    },
+    "organizer": {
+      "src": "shots/organizer.png"
+    },
+    "organizerRecent": {
+      "src": "shots/organizer-recent.png"
+    },
+    "branchRail": {
+      "src": "shots/sidebar-branch.png"
+    },
+    "sidebar": {
+      "src": "shots/sidebar.png"
+    },
+    "sidebarAfterEditor": {
+      "src": "shots/sidebar-after-editor.png"
+    }
+  },
+  "elements": {},
+  "hotspots": {
+    "secHeader": {
+      "u": 0.00556,
+      "v": 0.30444,
+      "w": 0.18333,
+      "h": 0.03111
+    },
+    "secCount": {
+      "u": 0.15,
+      "v": 0.312,
+      "w": 0.022,
+      "h": 0.022
+    },
+    "secHeader2": {
+      "u": 0.00556,
+      "v": 0.64889,
+      "w": 0.18333,
+      "h": 0.03111
+    },
+    "growthHeader": {
+      "u": 0.00556,
+      "v": 0.91778,
+      "w": 0.18333,
+      "h": 0.03111
+    },
+    "convRow": {
+      "u": 0.00556,
+      "v": 0.377,
+      "w": 0.18333,
+      "h": 0.03556
+    },
+    "workspaceRow": {
+      "u": 0.00556,
+      "v": 0.33778,
+      "w": 0.18333,
+      "h": 0.03556
+    },
+    "branchChip": {
+      "u": 0.02917,
+      "v": 0.3859,
+      "w": 0.01997,
+      "h": 0.01778
+    },
+    "branchArea": {
+      "u": 0.014,
+      "v": 0.405,
+      "w": 0.172,
+      "h": 0.085
+    },
+    "editorName": {
+      "u": 0.2917,
+      "v": 0.2356,
+      "w": 0.2958,
+      "h": 0.0311
+    },
+    "editorSwatch": {
+      "u": 0.5986,
+      "v": 0.2356,
+      "w": 0.0875,
+      "h": 0.0311
+    },
+    "editorGrip": {
+      "u": 0.2722,
+      "v": 0.24,
+      "w": 0.0111,
+      "h": 0.0244
+    },
+    "editorSave": {
+      "u": 0.6931,
+      "v": 0.8733,
+      "w": 0.0396,
+      "h": 0.0289
+    },
+    "rulesCard": {
+      "u": 0.26389,
+      "v": 0.56,
+      "w": 0.47222,
+      "h": 0.27444
+    },
+    "organizerMaster": {
+      "u": 0.704,
+      "v": 0.299,
+      "w": 0.026,
+      "h": 0.025
+    },
+    "organizerRun": {
+      "u": 0.6764,
+      "v": 0.5244,
+      "w": 0.0514,
+      "h": 0.0367
+    },
+    "organizerRecent": {
+      "u": 0.26389,
+      "v": 0.6044,
+      "w": 0.47222,
+      "h": 0.229
+    },
+    "organizerUndo": {
+      "u": 0.2792,
+      "v": 0.779,
+      "w": 0.0396,
+      "h": 0.0311
+    }
+  }
+}
