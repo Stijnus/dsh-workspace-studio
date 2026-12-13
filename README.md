@@ -39,6 +39,9 @@ original stays archived.
 
 <sub>8-second trailer · full 42-second 1080p tour: [docs/demo.mp4](https://cdn.jsdelivr.net/gh/Stijnus/dsh-workspace-studio@main/docs/demo.mp4). Covers sections and live counts, collapse, drag-to-file, the sections editor and auto-placement rules, the AI organizer with per-pass undo, conversation moves, bulk organize, delete confirmation and the branch rail.</sub>
 
+> **0.3.5 note:** that version's npm README still embeds the retired `docs/demo.gif`, so the 0.3.5 npm page may show a broken demo image. 0.3.6 and later use the trailer above and the full MP4.
+
+
 [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
 ## Quick start
