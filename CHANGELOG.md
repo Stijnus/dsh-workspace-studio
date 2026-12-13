@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5 — 2026-12-13
+
+### Fixed
+
+- npm now displays the English `README.md`; the Chinese translation is
+  `README_zh-CN.md`, so npm's readme glob no longer picks it first.
+
 ## 0.3.4 — 2026-12-13
 
 ### Changed
