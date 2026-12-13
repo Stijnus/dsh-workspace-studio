@@ -1,6 +1,6 @@
 # 工作区工作室
 
-[English](./README.md) · [中文](./README.zh-CN.md)
+[English](./README.md) · [中文](./README_zh-CN.md)
 
 [![npm](https://img.shields.io/npm/v/dsh-workspace-studio?label=npm&color=blue)](https://www.npmjs.com/package/dsh-workspace-studio)
 [![license](https://img.shields.io/npm/l/dsh-workspace-studio)](LICENSE)
