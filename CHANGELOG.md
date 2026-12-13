@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.10 — 2026-12-13
+
+### Changed
+
+- The README now carries the 0.3.5 broken-image caveat directly. npm renders
+  the README but not `CHANGELOG.md`, so the published note belongs on the page
+  users actually see.
+
 ## 0.3.9 — 2026-12-13
 
 ### Changed
