@@ -28,6 +28,14 @@
 dsh plugin --profile <profile> add dsh-workspace-studio
 ```
 
+> **当天发布的版本：** 直接 `add` 会跳过 24 小时内发布的版本——pnpm 的
+> `minimumReleaseAge` 策略会解析到至少一天前发布的最新版。要安装刚宣布的
+> 版本，请写明确切版本号；DSH 提示替换成旧版时给出的也是这条命令：
+>
+> ```sh
+> dsh plugin --profile <profile> add dsh-workspace-studio@<version>
+> ```
+
 本地目录安装：侧边栏 → **Plugins** → **Add plugin** → 选择本目录，或：
 
 ```sh
