@@ -66,6 +66,16 @@ or from a terminal with a DSH profile:
 dsh plugin --profile <profile> add dsh-workspace-studio
 ```
 
+> **Same-day releases:** a bare `add` skips versions published in the last
+> 24 hours — pnpm's `minimumReleaseAge` policy resolves to the newest release
+> that is at least a day old. To install the version just announced, name it
+> exactly; this is also the command DSH shows when it reports that it
+> substituted an older version:
+>
+> ```sh
+> dsh plugin --profile <profile> add dsh-workspace-studio@<version>
+> ```
+
 For a local checkout: sidebar → **Plugins** → **Add plugin** → this
 directory, or:
 
