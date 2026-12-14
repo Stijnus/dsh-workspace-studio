@@ -19,6 +19,7 @@ import {
   normalizeOrganizerConfig,
   normalizeOrganizerLog,
   organizerNextRunAt,
+  organizerWaitingForChanges,
   parseOrganizerReply,
   publicLogEntries,
   workspaceFingerprint
@@ -389,6 +390,19 @@ function resolveOrganizerRoute(ctx) {
 function organizerPayload(ctx, runtime) {
   const config = readOrganizerConfig(ctx);
   const log = readOrganizerLog(ctx);
+  let waitingForChanges = false;
+  if (config.enabled && config.lastSignature !== null) {
+    try {
+      const workspaces = organizerWorkspaces(ctx);
+      if (workspaces.length > 0) {
+        waitingForChanges = organizerWaitingForChanges(config, organizerPlan(ctx), workspaces);
+      }
+    } catch {
+      // A corrupt plan already surfaces through the section and run routes.
+      // Keep its organizer status readable instead of failing this payload.
+      waitingForChanges = false;
+    }
+  }
   return {
     // The plan revision after any write done by the pass/undo, so the browser
     // can keep saving from the plan it just adopted.
@@ -401,6 +415,7 @@ function organizerPayload(ctx, runtime) {
     state: {
       installedAt: config.installedAt,
       nextRunAt: organizerNextRunAt(config),
+      waitingForChanges,
       lastRunAt: config.lastRunAt,
       lastStatus: config.lastStatus,
       lastSummary: config.lastSummary,
@@ -743,9 +758,7 @@ function startOrganizerScheduler(ctx, runtime) {
         const workspaces = organizerWorkspaces(ctx);
         if (workspaces.length === 0) return;
         const plan = organizerPlan(ctx);
-        if (config.lastSignature !== null && config.lastSignature === workspaceFingerprint(plan, workspaces)) {
-          return;
-        }
+        if (organizerWaitingForChanges(config, plan, workspaces)) return;
         await runOrganizerPass(ctx, runtime, "auto");
       } catch {
         void 0;

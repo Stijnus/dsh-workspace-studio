@@ -156,6 +156,22 @@ export function organizerNextRunAt(config) {
 }
 
 /**
+ * Whether the automatic scheduler will skip the next due pass because the
+ * sidebar has not changed since the previous run. In that state there is no
+ * meaningful clock time for a pass: it happens after the sidebar changes.
+ *
+ * @param {ReturnType<typeof normalizeOrganizerConfig>} config - Organizer settings.
+ * @param {{sections?: Array<object>}} plan - Current section plan.
+ * @param {Array<{id: string}>} workspaces - Current workspace list.
+ */
+export function organizerWaitingForChanges(config, plan, workspaces) {
+  if (!config?.enabled) return false;
+  if (config.lastSignature === null) return false;
+  if (!Array.isArray(workspaces) || workspaces.length === 0) return false;
+  return config.lastSignature === workspaceFingerprint(plan, workspaces);
+}
+
+/**
  * Stable digest of everything a pass reads: the current section plan and the
  * workspace list. Used to skip automatic passes when nothing changed, so an
  * idle sidebar costs no model tokens.
@@ -623,6 +639,14 @@ function normalizeLogEntry(item) {
   const changes = Array.isArray(item.changes)
     ? item.changes.filter((change) => change !== null && typeof change === "object" && CHANGE_KINDS.has(change.kind))
     : [];
+  /*
+   * Older versions stored the model's prose as the entry summary. That text
+   * could claim moves that reconciliation had dropped, leaving an entry whose
+   * headline disagreed with the changes listed beneath it. Summaries are
+   * derived from the validated diff now, so do the same when reading the old
+   * entries instead of repeating their unverified claims forever.
+   */
+  const summary = describeChanges(changes);
   const tokens =
     item.tokens !== null && typeof item.tokens === "object" && !Array.isArray(item.tokens)
       ? {
@@ -635,7 +659,7 @@ function normalizeLogEntry(item) {
     at,
     trigger,
     status: "applied",
-    summary: truncated(item.summary, 300),
+    summary,
     changes,
     provider: truncated(item.provider, 80),
     model: truncated(item.model, 120),

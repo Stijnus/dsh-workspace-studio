@@ -193,8 +193,10 @@ one interval after installation. A one-minute timer checks whether a pass is
 due; before calling the model it compares a SHA-256 fingerprint of the current
 plan plus workspace list with the fingerprint stored after the previous pass.
 When they match, the pass is skipped silently, so an unchanged sidebar costs no
-tokens. Manual **Run now** bypasses the fingerprint and interval. A failed pass
-stores its error and the plan is unchanged.
+tokens. The organizer status reports that it is waiting for the sidebar to
+change rather than showing an overdue next-pass time. Manual **Run now** bypasses
+the fingerprint and interval. A failed pass stores its error and the plan is
+unchanged.
 
 ### Change log and undo
 

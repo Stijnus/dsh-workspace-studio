@@ -203,3 +203,23 @@ test('the move action opens a dialog that can register a new workspace', () => {
   assert.ok(text.includes('Target'), 'existing workspace is listed')
   assert.ok(text.includes('Copy Row'), 'conversation title is retained')
 })
+
+test('the next automatic pass label never renders an overdue time', () => {
+  const start = source.indexOf('function relativeTime')
+  const end = source.indexOf('function formatDuration', start)
+  assert.ok(start >= 0 && end > start, 'the time-label helpers are present')
+  const nextAutomaticPassText = vm.runInNewContext(
+    `(function () {\n${source.slice(start, end)}\nreturn nextAutomaticPassText\n})()`,
+    { Date }
+  )
+
+  assert.equal(
+    nextAutomaticPassText({ nextRunAt: '2000-01-01T00:00:00.000Z', waitingForChanges: false }, { enabled: true }),
+    'Next automatic pass is due now.'
+  )
+  assert.equal(
+    nextAutomaticPassText({ nextRunAt: '2000-01-01T00:00:00.000Z', waitingForChanges: true }, { enabled: true }),
+    'Automatic passes are waiting for the sidebar to change.'
+  )
+  assert.equal(nextAutomaticPassText({}, { enabled: false }), 'Automatic passes are off.')
+})
