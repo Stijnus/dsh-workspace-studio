@@ -4087,6 +4087,20 @@ window.__ModuleLoader__.load({
 			return delta < 0 ? `${days} d ago` : `in ${days} d`;
 		}
 
+		function nextAutomaticPassText(state, config) {
+			if (!config.enabled) return "Automatic passes are off.";
+			if (state.waitingForChanges === true) {
+				return "Automatic passes are waiting for the sidebar to change.";
+			}
+			if (typeof state.nextRunAt === "string" && state.nextRunAt !== "") {
+				const due = Date.parse(state.nextRunAt);
+				if (!Number.isFinite(due)) return "The next pass is scheduled after the organizer runs once.";
+				if (due <= Date.now()) return "Next automatic pass is due now.";
+				return `Next automatic pass ${relativeTime(state.nextRunAt)}.`;
+			}
+			return "The next pass is scheduled after the organizer runs once.";
+		}
+
 		function formatDuration(milliseconds) {
 			const value = Number(milliseconds);
 			if (!Number.isFinite(value) || value <= 0) return "";
@@ -4271,11 +4285,7 @@ window.__ModuleLoader__.load({
 
 			const nextLine = document.createElement("div");
 			nextLine.className = "dsh-sec-log-meta";
-			nextLine.textContent = !config.enabled
-				? "Automatic passes are off."
-				: typeof state.nextRunAt === "string" && state.nextRunAt !== ""
-					? `Next automatic pass ${relativeTime(state.nextRunAt)}.`
-					: "The next pass is scheduled after the organizer runs once.";
+			nextLine.textContent = nextAutomaticPassText(state, config);
 			runCard.append(nextLine);
 
 			if (editor.organizerStatus !== "") {

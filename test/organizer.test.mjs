@@ -14,7 +14,9 @@ import {
   diffPlans,
   mergeOrganizerSettings,
   normalizeOrganizerConfig,
+  normalizeOrganizerLog,
   organizerNextRunAt,
+  organizerWaitingForChanges,
   parseOrganizerReply,
   workspaceFingerprint
 } from "../organizer.js";
@@ -200,6 +202,59 @@ test("fingerprints are stable and change with the plan", () => {
     workspaces
   );
   assert.notEqual(left, changed);
+});
+
+test("legacy log summaries come from the validated changes, not the old model prose", () => {
+  const changes = ["plugins", "apps", "experiments"].map((sectionId) => ({
+    kind: "section-restyled",
+    sectionId,
+    name: sectionId,
+    iconChanged: true,
+    colorChanged: true
+  }));
+  const snapshot = structuredClone(basePlan);
+  const log = normalizeOrganizerLog({
+    version: 1,
+    entries: [
+      {
+        id: "run-legacy",
+        at: "2026-12-12T12:01:23.466Z",
+        trigger: "manual",
+        summary: "Kept the grouping; experiments now includes the two loose folders.",
+        changes,
+        provider: "deepseek-account",
+        model: "deepseek-flash",
+        durationMs: 10,
+        tokens: null,
+        before: snapshot,
+        after: snapshot,
+        undoneAt: null
+      }
+    ]
+  });
+  assert.equal(log.entries[0].summary, "Updated 3 sections.");
+  assert.deepEqual(log.entries[0].changes, changes);
+});
+
+test("unchanged sidebar is reported as waiting for changes, not a due time", () => {
+  const config = normalizeOrganizerConfig({
+    enabled: true,
+    intervalMinutes: 60,
+    lastSignature: workspaceFingerprint(basePlan, workspaces)
+  });
+  assert.equal(organizerWaitingForChanges(config, basePlan, workspaces), true);
+  assert.equal(
+    organizerWaitingForChanges({ ...config, enabled: false }, basePlan, workspaces),
+    false
+  );
+  assert.equal(organizerWaitingForChanges({ ...config, lastSignature: null }, basePlan, workspaces), false);
+  assert.equal(
+    organizerWaitingForChanges(config, basePlan, [
+      ...workspaces,
+      { id: "ws-d", title: "Delta", path: "/tmp/delta", sessions: 0 }
+    ]),
+    false
+  );
 });
 
 /* ------------------------------------------------------------------------ */
@@ -742,6 +797,29 @@ test("a no-op pass records the fingerprint of the unchanged plan", async () => {
 
   const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
   assert.equal(settings.lastSignature, workspaceFingerprint(basePlan, workspaces));
+});
+
+test("organizer status reports waiting for sidebar changes after an unchanged pass", async () => {
+  const registry = [
+    { id: "ws-a", title: "Alpha", path: "/tmp/alpha", sessionIds: ["s1", "s2"] },
+    { id: "ws-b", title: "Beta", path: "/tmp/beta", sessionIds: [] },
+    { id: "ws-c", title: "Gamma", path: "/tmp/gamma", sessionIds: [] }
+  ];
+  const { sections, run, organizer } = await harness({ llm: fakeLlm(noopReply), workspaces: registry });
+  await sections(call("POST", JSON.stringify(basePlan)), response());
+  const runResponse = response();
+  await run(call("POST"), runResponse);
+  assert.equal(runResponse.result.body.result.status, "noop");
+  assert.equal(runResponse.result.body.state.waitingForChanges, true);
+
+  const waiting = response();
+  await organizer(call("GET"), waiting);
+  assert.equal(waiting.result.body.state.waitingForChanges, true);
+
+  registry[0].sessionIds.push("s3");
+  const changed = response();
+  await organizer(call("GET"), changed);
+  assert.equal(changed.result.body.state.waitingForChanges, false);
 });
 
 test("a corrupt sections store blocks a pass instead of organising the defaults", async () => {
