@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.12 — 2026-12-24
+
+### Fixed
+
+- Dragging an Unsorted workspace above or below another could snap back to
+  its old position even though the Host accepted the reorder. The section
+  layer now rebuilds Unsorted from the Host's workspace order instead of
+  the reconciled DOM order, including when no sections exist.
+
 ## 0.3.11 — 2026-12-24
 
 ### Changed
