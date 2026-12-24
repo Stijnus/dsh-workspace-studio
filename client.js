@@ -2095,6 +2095,26 @@ window.__ModuleLoader__.load({
 			);
 		}
 
+		/*
+		 * Keep the Unsorted rows in the Host's durable workspace order rather
+		 * than DOM order. This plugin moves the Host's keyed rows between
+		 * sections, and React reconciles against its own virtual order, so
+		 * after a Host reorder the physical order of leftover rows can
+		 * disagree with the Host. Without this, a drop that did reorder the
+		 * Host would snap back on the next apply.
+		 */
+		function sortByWorkspaceOrder(groups) {
+			const order = new Map(workspaceFacts().map((fact, index) => [fact.id, index]));
+			if (order.size === 0) return groups;
+			return groups.sort((left, right) => {
+				const a = order.get(groupKey(left));
+				const b = order.get(groupKey(right));
+				if (a === undefined) return b === undefined ? 0 : 1;
+				if (b === undefined) return -1;
+				return a - b;
+			});
+		}
+
 		function buildPlan(list) {
 			const groups = collect(list);
 			const byId = new Map();
@@ -2110,7 +2130,7 @@ window.__ModuleLoader__.load({
 				for (const group of members) used.add(group);
 				sections.push({ id: doc.id, name: doc.name, icon: doc.icon ?? "", color: doc.color ?? "", groups: members });
 			}
-			const leftovers = groups.filter((group) => !used.has(group));
+			const leftovers = sortByWorkspaceOrder(groups.filter((group) => !used.has(group)));
 			return { sections, leftovers };
 		}
 
@@ -2764,6 +2784,24 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		function applyListOrder(list, desired) {
+			if (orderMatches(list, desired)) return;
+			const scroller = list.closest('[class*="listArea"]') ?? list.parentElement;
+			const scrollTop = scroller?.scrollTop ?? 0;
+			const focused = document.activeElement;
+			applying = true;
+			try {
+				reorderChildren(list, desired);
+			} finally {
+				applying = false;
+			}
+			if (scroller && scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop;
+			/* A move can blur a row the keyboard user was standing on. */
+			if (focused instanceof HTMLElement && focused.isConnected && document.activeElement !== focused) {
+				focused.focus({ preventScroll: true });
+			}
+		}
+
 		function removeHeaders(list) {
 			for (const header of Array.from(list.querySelectorAll(`[${HEADER_ATTR}]`))) header.remove();
 			headers.clear();
@@ -2861,6 +2899,9 @@ window.__ModuleLoader__.load({
 			autoPlaceLeftovers(plan);
 			if (plan.sections.length === 0) {
 				removeHeaders(list);
+				/* With no sections every row is Unsorted, and that order must
+				   still come from the Host rather than the reconciled DOM. */
+				applyListOrder(list, plan.leftovers);
 				for (const group of collect(list)) setGroupVisible(group, true);
 				/* The fork rail is independent of sections; keep it working when
 				   the last section was deleted (otherwise it silently disappears
@@ -2876,22 +2917,7 @@ window.__ModuleLoader__.load({
 				desired.push(...section.groups);
 			}
 			desired.push(...plan.leftovers);
-			if (!orderMatches(list, desired)) {
-				const scroller = list.closest('[class*="listArea"]') ?? list.parentElement;
-				const scrollTop = scroller?.scrollTop ?? 0;
-				const focused = document.activeElement;
-				applying = true;
-				try {
-					reorderChildren(list, desired);
-				} finally {
-					applying = false;
-				}
-				if (scroller && scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop;
-				/* A move can blur a row the keyboard user was standing on. */
-				if (focused instanceof HTMLElement && focused.isConnected && document.activeElement !== focused) {
-					focused.focus({ preventScroll: true });
-				}
-			}
+			applyListOrder(list, desired);
 			refreshVisibility(plan);
 			list.setAttribute("data-dsh-fork-design", FORK_DESIGN);
 			decorateBranchRows(list);

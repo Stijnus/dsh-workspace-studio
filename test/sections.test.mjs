@@ -411,21 +411,23 @@ const sidebarDropPlan = {
 
 const sidebarDropTitles = { u1: "One", u2: "Two", u3: "Three", s1w: "Sectioned" };
 
+function sourceSlice(source, from, to) {
+  let start = source.indexOf(`function ${from}(`);
+  let end = source.indexOf(`function ${to}(`, start + 1);
+  if (start >= 6 && source.slice(start - 6, start) === "async ") start -= 6;
+  if (end >= 6 && source.slice(end - 6, end) === "async ") end -= 6;
+  assert.ok(start >= 0 && end > start, `missing ${from} … ${to}`);
+  return source.slice(start, end);
+}
+
 /*
  * Run the real sidebar-drop helpers against a tiny list of Unsorted rows.
- * The DOM owns no Unsorted order, so the harness models what buildPlan()
- * reports for `leftovers`: the rows in their current order.
+ * The harness stubs buildPlan()'s leftovers with the rows in their current
+ * Host order.
  */
 function loadSidebarDropHarness({ unsorted, draggedId = "u1", plan = sidebarDropPlan } = {}) {
   const source = readFileSync(new URL("../client.js", import.meta.url), "utf8");
-  const slice = (from, to) => {
-    let start = source.indexOf(`function ${from}(`);
-    let end = source.indexOf(`function ${to}(`, start + 1);
-    if (start >= 6 && source.slice(start - 6, start) === "async ") start -= 6;
-    if (end >= 6 && source.slice(end - 6, end) === "async ") end -= 6;
-    assert.ok(start >= 0 && end > start, `missing ${from} … ${to}`);
-    return source.slice(start, end);
-  };
+  const slice = (from, to) => sourceSlice(source, from, to);
   const script = `
     let currentPlan = ${JSON.stringify(plan)};
     let sidebarDrag = { id: ${JSON.stringify(draggedId)} };
@@ -546,6 +548,67 @@ test("dropping on a section row keeps using the section plan, not the Host reord
   assert.deepEqual(plain(harness.log.notices), [], "the pending plan save owns the move notice");
 });
 
+function fakeWorkspaceGroup(id) {
+  const row = { getAttribute: (name) => (name === "data-row-key" ? `workspace:${id}` : null) };
+  return {
+    nodeType: 1,
+    hasAttribute: () => false,
+    querySelector: (selector) => (selector === '[data-row-key^="workspace:"]' ? row : null)
+  };
+}
+
+function loadBuildPlanHarness({ plan, hostOrder, domOrder }) {
+  const source = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const script = `
+    const HEADER_ATTR = "data-dsh-sections-header";
+    let currentPlan = ${JSON.stringify(plan)};
+    const hostOrder = ${JSON.stringify(hostOrder)};
+    function workspaceFacts() { return hostOrder.map((id) => ({ id, title: id, path: "" })); }
+    ${sourceSlice(source, "groupKey", "activeGroupKey")}
+    ${sourceSlice(source, "collect", "sortByWorkspaceOrder")}
+    ${sourceSlice(source, "sortByWorkspaceOrder", "buildPlan")}
+    ${sourceSlice(source, "buildPlan", "announceBranch")}
+    ({ leftoversFor: (list) => buildPlan(list).leftovers.map(groupKey) })
+  `;
+  const harness = vm.runInNewContext(script, { Promise });
+  const list = { children: domOrder.map(fakeWorkspaceGroup) };
+  return plain(harness.leftoversFor(list));
+}
+
+test("Unsorted leftovers follow the Host workspace order, not DOM order", () => {
+  const leftovers = loadBuildPlanHarness({
+    plan: {
+      version: 1,
+      sections: [{ id: "projects", name: "Projects", icon: "", color: "", ids: ["s1w"] }]
+    },
+    hostOrder: ["u1", "u2", "s1w", "u3", "u4"],
+    domOrder: ["u3", "u1", "s1w", "u2", "u4"]
+  });
+  assert.deepEqual(
+    leftovers,
+    ["u1", "u2", "u3", "u4"],
+    "React can leave the DOM out of Host order after a cross-section reorder"
+  );
+});
+
+test("Unsorted leftovers use the Host order even when there are no sections", () => {
+  const leftovers = loadBuildPlanHarness({
+    plan: { version: 1, sections: [] },
+    hostOrder: ["u1", "u2", "u3"],
+    domOrder: ["u3", "u1", "u2"]
+  });
+  assert.deepEqual(leftovers, ["u1", "u2", "u3"]);
+});
+
+test("Unsorted leftovers keep DOM order when the Host snapshot is unavailable", () => {
+  const leftovers = loadBuildPlanHarness({
+    plan: { version: 1, sections: [] },
+    hostOrder: [],
+    domOrder: ["u3", "u1", "u2"]
+  });
+  assert.deepEqual(leftovers, ["u3", "u1", "u2"]);
+});
+
 test("a Host without insertBefore can still file a workspace into Unsorted", async () => {
   const harness = loadSidebarDropHarness({ unsorted: ["u1", "u2"], draggedId: "s1w" });
   harness.setPlugin(false);
@@ -561,6 +624,7 @@ test("the fork rail survives an empty section plan", () => {
     source.indexOf("if (plan.sections.length === 0)"),
     source.indexOf("const desired = [];")
   );
+  assert.match(empty, /applyListOrder\(list, plan\.leftovers\)/);
   assert.match(empty, /decorateBranchRows\(list\)/);
   assert.match(empty, /nestBranchRows\(list\)/);
 });
