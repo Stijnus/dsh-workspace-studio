@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.11 — 2026-12-24
+
+### Changed
+
+- The README's Install section now explains that a bare `dsh plugin add`
+  skips releases younger than 24 hours, and shows the exact-version command
+  that installs the version just announced.
+
+### Fixed
+
+- Dragging a workspace row above or below another row in **Unsorted** now
+  reorders the Host's durable workspace list instead of doing nothing. A
+  workspace dragged out of a section lands at the dropped position, and a
+  rejected Host reorder leaves the sidebar unchanged.
+- AI organizer log entries written by older versions now derive their
+  headline from the validated change list instead of the model's prose, and
+  an unchanged sidebar reads as waiting for changes rather than an overdue
+  next pass.
+
 ## 0.3.10 — 2026-12-13
 
 ### Changed
