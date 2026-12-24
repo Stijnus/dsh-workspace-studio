@@ -4699,17 +4699,70 @@ window.__ModuleLoader__.load({
 			return sections;
 		}
 
-		function applySidebarDrop(intent) {
+		/*
+		 * Anchor for a drop on an Unsorted row, in the Host's
+		 * DOM-insertBefore-style workspace order. The plan stores no ids list
+		 * for Unsorted, so the order there is the Host's own durable order.
+		 * Returns the target row id for the top half, the next Unsorted
+		 * workspace id for the bottom half, `undefined` to append when no
+		 * Unsorted row follows, or `null` when the drop would not move it.
+		 */
+		function unsortedReorderAnchor(intent, draggedId) {
+			if (!intent || intent.type !== "row" || intent.sectionId !== null) return undefined;
+			const list = boundList ?? findList();
+			if (!list) return null;
+			const unsorted = buildPlan(list).leftovers.map(groupKey).filter((id) => id !== "");
+			const source = unsorted.indexOf(draggedId);
+			const target = unsorted.indexOf(intent.rowId);
+			if (target < 0) return null;
+			if (intent.before) return source >= 0 && source + 1 === target ? null : intent.rowId;
+			if (source >= 0 && target + 1 === source) return null;
+			for (let index = target + 1; index < unsorted.length; index += 1) {
+				if (unsorted[index] !== draggedId) return unsorted[index];
+			}
+			return undefined;
+		}
+
+		async function applySidebarDrop(intent) {
 			if (!intent || !sidebarDrag.id || !currentPlan) return;
+			const draggedId = sidebarDrag.id;
 			const targetIndex = intent.type === "header" ? (intent.before ? 0 : -1) : intent.index;
-			const sections = sectionsAfterWorkspaceMove(sidebarDrag.id, intent.sectionId, targetIndex);
+			const sections = sectionsAfterWorkspaceMove(draggedId, intent.sectionId, targetIndex);
 			if (!sections) return;
-			const title = workspaceMeta().get(sidebarDrag.id)?.title ?? "Workspace";
+			const title = workspaceMeta().get(draggedId)?.title ?? "Workspace";
 			const name =
 				intent.sectionId === null
 					? "Unsorted"
 					: currentPlan.sections.find((section) => section.id === intent.sectionId)?.name ?? "section";
-			commitPlanChange(sections, {
+			const sectionsChanged = JSON.stringify(currentPlan.sections) !== JSON.stringify(sections);
+			if (intent.type === "row" && intent.sectionId === null) {
+				const anchor = unsortedReorderAnchor(intent, draggedId);
+				/* Dropping a row where it already sits changes nothing. */
+				if (anchor === null) return;
+				/*
+				 * The document-level capture listener above swallowed the
+				 * Host's own drop, so perform its workspace reorder here.
+				 * An undefined anchor appends to the end of the Host order.
+				 * When moving out of a section, wait for this to succeed
+				 * before dropping the workspace from the plan, so a failed
+				 * Host reorder leaves the sidebar unchanged.
+				 */
+				const workspaces = pluginCtx?.get?.("workspaces");
+				if (typeof workspaces?.insertBefore === "function") {
+					try {
+						await workspaces.insertBefore(draggedId, anchor);
+					} catch {
+						notifyMenu(
+							pluginCtx,
+							sectionsChanged ? `Could not move ${title} to ${name}` : `Could not reorder ${title}`,
+							false
+						);
+						return;
+					}
+					if (!sectionsChanged) notifyMenu(pluginCtx, `Reordered ${title}`, true);
+				}
+			}
+			await commitPlanChange(sections, {
 				success: `Moved ${title} to ${name}`,
 				failure: `Could not move ${title} to ${name}`
 			});
