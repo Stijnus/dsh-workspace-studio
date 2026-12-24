@@ -72,6 +72,9 @@ workspace button visible; the host's search-expanded collapse is preserved.
   The dropdown on its row remains as a keyboard-friendly alternative.
 - **Reorder inside a section** by dragging its row grip above or below another
   row; the row's up/down arrows still work, and × removes it from the section.
+- **Reorder in Unsorted** by dragging a row above or below another Unsorted
+  row; the Host's durable workspace order is updated, and a row dropped from
+  a section lands at that same position in Unsorted.
 - **Add section** appends a new empty section.
 - **Reset to defaults** loads the package plan into the draft.
 

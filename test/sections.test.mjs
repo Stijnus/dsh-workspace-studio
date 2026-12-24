@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import test from "node:test";
+import vm from "node:vm";
 
 const moduleUrl = new URL("../sections.js", import.meta.url).href;
 
@@ -399,6 +400,159 @@ test("the section layer leaves workspace drags to the tree view", () => {
   const source = readFileSync(new URL("../client.js", import.meta.url), "utf8");
   const drag = source.slice(source.indexOf("function onSidebarDragStart"), source.indexOf("function onSidebarDragOver"));
   assert.match(drag, /workspaceViewMode\(boundList\) === "tree"/);
+});
+
+const sidebarDropPlan = {
+  version: 1,
+  sections: [{ id: "projects", name: "Projects", icon: "", color: "", ids: ["s1w"] }],
+  collapsed: [],
+  rules: []
+};
+
+const sidebarDropTitles = { u1: "One", u2: "Two", u3: "Three", s1w: "Sectioned" };
+
+/*
+ * Run the real sidebar-drop helpers against a tiny list of Unsorted rows.
+ * The DOM owns no Unsorted order, so the harness models what buildPlan()
+ * reports for `leftovers`: the rows in their current order.
+ */
+function loadSidebarDropHarness({ unsorted, draggedId = "u1", plan = sidebarDropPlan } = {}) {
+  const source = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const slice = (from, to) => {
+    let start = source.indexOf(`function ${from}(`);
+    let end = source.indexOf(`function ${to}(`, start + 1);
+    if (start >= 6 && source.slice(start - 6, start) === "async ") start -= 6;
+    if (end >= 6 && source.slice(end - 6, end) === "async ") end -= 6;
+    assert.ok(start >= 0 && end > start, `missing ${from} … ${to}`);
+    return source.slice(start, end);
+  };
+  const script = `
+    let currentPlan = ${JSON.stringify(plan)};
+    let sidebarDrag = { id: ${JSON.stringify(draggedId)} };
+    let pluginCtx = null;
+    let boundList = {};
+    let unsortedGroups = ${JSON.stringify(unsorted)}.map((id) => ({ id }));
+    const log = { commits: [], inserts: [], notices: [] };
+    function findList() { return boundList; }
+    function groupKey(group) { return group.id; }
+    function buildPlan() { return { leftovers: unsortedGroups }; }
+    function workspaceMeta() {
+      return new Map(Object.entries(${JSON.stringify(sidebarDropTitles)}).map(([id, title]) => [id, { id, title }]));
+    }
+    function commitPlanChange(sections, feedback) {
+      log.commits.push({ sections, feedback });
+      return Promise.resolve(true);
+    }
+    function notifyMenu(ctx, message, success) { log.notices.push({ message, success }); }
+    ${slice("sectionOfWorkspace", "clearSidebarDropMarkers")}
+    ${slice("sectionsAfterWorkspaceMove", "unsortedReorderAnchor")}
+    ${slice("unsortedReorderAnchor", "applySidebarDrop")}
+    ${slice("applySidebarDrop", "notifyMenu")}
+    ({
+      log,
+      setUnsorted(ids) { unsortedGroups = ids.map((id) => ({ id })); },
+      setPlugin(available, fail = false) {
+        pluginCtx = available ? {
+          get: (name) => name === "workspaces" ? {
+            insertBefore: (...args) => {
+              log.inserts.push(args);
+              return fail ? Promise.reject(new Error("rejected")) : Promise.resolve();
+            }
+          } : undefined
+        } : { get: () => undefined };
+      },
+      drop(intent) { return applySidebarDrop(intent); }
+    })
+  `;
+  return vm.runInNewContext(script, { Promise });
+}
+
+function unsortedRowIntent(rowId, before) {
+  return { type: "row", sectionId: null, index: -1, before, rowId };
+}
+
+/* VM objects carry the sandbox realm's prototypes; compare plain copies. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const insertCalls = (harness) => Array.from(harness.log.inserts, (args) => Array.from(args));
+
+test("an Unsorted drop asks the Host to insert before the next Unsorted workspace", async () => {
+  const harness = loadSidebarDropHarness({ unsorted: ["u1", "u2", "u3"] });
+  harness.setPlugin(true);
+  await harness.drop(unsortedRowIntent("u2", false));
+  assert.deepEqual(insertCalls(harness), [["u1", "u3"]]);
+  harness.setUnsorted(["u2", "u1", "u3"]);
+  await harness.drop(unsortedRowIntent("u3", false));
+  assert.deepEqual(insertCalls(harness)[1], ["u1", undefined], "the last row appends to the Host order");
+  harness.setUnsorted(["u2", "u3", "u1"]);
+  await harness.drop(unsortedRowIntent("u2", true));
+  assert.deepEqual(insertCalls(harness)[2], ["u1", "u2"], "the top half anchors on the target row");
+  assert.deepEqual(plain(harness.log.notices), [
+    { message: "Reordered One", success: true },
+    { message: "Reordered One", success: true },
+    { message: "Reordered One", success: true }
+  ]);
+});
+
+test("an Unsorted drop that cannot move the row leaves the order alone", async () => {
+  const plan = sidebarDropPlan;
+  const after = loadSidebarDropHarness({ unsorted: ["u1", "u2", "u3"], draggedId: "u2" });
+  after.setPlugin(true);
+  await after.drop(unsortedRowIntent("u1", false));
+  assert.deepEqual(insertCalls(after), [], "u2 is already right after u1");
+  assert.deepEqual(plain(after.log.notices), []);
+  assert.deepEqual(plain(after.log.commits), []);
+
+  const before = loadSidebarDropHarness({ unsorted: ["u1", "u2", "u3"], draggedId: "u2" });
+  before.setPlugin(true);
+  await before.drop(unsortedRowIntent("u3", true));
+  assert.deepEqual(insertCalls(before), [], "u2 is already right before u3");
+  assert.equal(plan.sections[0].ids.length, 1, "the plan fixture is untouched");
+});
+
+test("a workspace dragged out of a section lands at the drop position in Unsorted", async () => {
+  const harness = loadSidebarDropHarness({ unsorted: ["u1", "u2", "u3"], draggedId: "s1w" });
+  harness.setPlugin(true);
+  await harness.drop(unsortedRowIntent("u2", false));
+  assert.deepEqual(insertCalls(harness), [["s1w", "u3"]]);
+  assert.equal(harness.log.commits.length, 1);
+  assert.deepEqual(plain(harness.log.commits[0].sections[0].ids), [], "the workspace left its section");
+  assert.equal(harness.log.commits[0].feedback.success, "Moved Sectioned to Unsorted");
+  assert.deepEqual(plain(harness.log.notices), [], "the plan change owns the single move notice");
+});
+
+test("a failed Host reorder keeps a sectioned workspace in its section", async () => {
+  const harness = loadSidebarDropHarness({ unsorted: ["u1", "u2"], draggedId: "s1w" });
+  harness.setPlugin(true, true);
+  await harness.drop(unsortedRowIntent("u2", true));
+  assert.deepEqual(insertCalls(harness), [["s1w", "u2"]]);
+  assert.deepEqual(plain(harness.log.commits), [], "the plan is not changed when the Host rejects the reorder");
+  assert.deepEqual(plain(harness.log.notices), [{ message: "Could not move Sectioned to Unsorted", success: false }]);
+
+  const pure = loadSidebarDropHarness({ unsorted: ["u1", "u2", "u3"], draggedId: "u1" });
+  pure.setPlugin(true, true);
+  await pure.drop(unsortedRowIntent("u3", true));
+  assert.deepEqual(plain(pure.log.commits), []);
+  assert.deepEqual(plain(pure.log.notices), [{ message: "Could not reorder One", success: false }]);
+});
+
+test("dropping on a section row keeps using the section plan, not the Host reorder", async () => {
+  const harness = loadSidebarDropHarness({ unsorted: ["u1", "u2", "u3"] });
+  harness.setPlugin(true);
+  await harness.drop({ type: "row", sectionId: "projects", index: 1, before: false, rowId: "s1w" });
+  assert.deepEqual(insertCalls(harness), []);
+  assert.equal(harness.log.commits.length, 1);
+  assert.deepEqual(plain(harness.log.commits[0].sections[0].ids), ["s1w", "u1"]);
+  assert.equal(harness.log.commits[0].feedback.success, "Moved One to Projects");
+  assert.deepEqual(plain(harness.log.notices), [], "the pending plan save owns the move notice");
+});
+
+test("a Host without insertBefore can still file a workspace into Unsorted", async () => {
+  const harness = loadSidebarDropHarness({ unsorted: ["u1", "u2"], draggedId: "s1w" });
+  harness.setPlugin(false);
+  await harness.drop(unsortedRowIntent("u2", true));
+  assert.deepEqual(insertCalls(harness), []);
+  assert.equal(harness.log.commits.length, 1);
+  assert.deepEqual(plain(harness.log.commits[0].sections[0].ids), []);
 });
 
 test("the fork rail survives an empty section plan", () => {

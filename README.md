@@ -106,7 +106,8 @@ tabs.
    workspace.
 2. **Drag in the sidebar.** Drop a workspace on a section header to file it
    there (top half at the start, bottom half at the end), before or after
-   another row, or on **Unsorted** to remove it from its section. The row's
+   another row, or on **Unsorted** to remove it from its section. Unsorted
+   rows also reorder when dropped above or below one another. The row's
    **…** menu has **Move to section** as the keyboard-friendly alternative.
 3. **Tune the organizer.** In **AI organizer**, switch automatic passes on or
    off, pick the cadence, and keep **Pinned** untouched. **Run now** runs a pass
