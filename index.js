@@ -25,7 +25,7 @@ import { basename, dirname, isAbsolute, join, parse, sep } from 'node:path'
 
 export const name = 'workspace-studio-moves'
 
-export const inject = ['connection', 'connection.authentication', 'webServer', 'workspaceRegistry', 'sessionPersistence', 'sessionQuery']
+export const inject = ['connection', 'connection:authentication', 'webServer', 'workspaceRegistry', 'sessionPersistence', 'sessionQuery']
 
 /** Same-origin endpoint the Client half posts to. */
 const ENDPOINT = '/api/workspace-studio/move'
@@ -44,6 +44,26 @@ const DELETE_SESSION_ENDPOINT = '/api/workspace-studio/delete-session'
 
 /** DSH Session ids are one path segment; this also keeps them safe as filenames. */
 const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
+
+/**
+ * Read the main folder of a Workspace on DSH 0.3 and 0.4.
+ * DSH 0.4 stores directories in the Workspace's environment and removed
+ * `Workspace.path`; `EnvironmentStore.mainDirectory` is its supported read.
+ * @param registry - Workspace registry.
+ * @param workspace - Workspace record.
+ * @returns absolute directory path, or undefined when unavailable.
+ */
+function workspaceDirectory(registry, workspace) {
+  const environments = registry?.environments
+  if (environments !== undefined && typeof environments.mainDirectory === 'function' && workspace?.defaultEnvironmentId !== undefined) {
+    try {
+      return environments.mainDirectory(workspace.defaultEnvironmentId)
+    } catch {
+      // Fall back to the 0.3 field when the stored environment cannot be read.
+    }
+  }
+  return typeof workspace?.path === 'string' ? workspace.path : undefined
+}
 
 /**
  * Sessions with a move or delete already running in this process. Both mutate
@@ -204,9 +224,10 @@ async function moveSessionLocked(ctx, sessionId, workspaceId) {
     throw new MoveError(400, 'no-origin', 'This conversation records no starting directory, so it cannot be placed in a workspace.')
   }
 
-  const targetInfo = await stat(target.path).catch(() => undefined)
+  const targetPath = workspaceDirectory(registry, target)
+  const targetInfo = await stat(targetPath).catch(() => undefined)
   if (targetInfo === undefined || !targetInfo.isDirectory()) {
-    throw new MoveError(409, 'workspace-missing', `The target workspace directory "${target.path}" is not available.`)
+    throw new MoveError(409, 'workspace-missing', `The target workspace directory "${targetPath ?? ''}" is not available.`)
   }
 
   const accounted = registry.list().find((workspace) => workspace.sessionIds.includes(sessionId))
@@ -215,7 +236,7 @@ async function moveSessionLocked(ctx, sessionId, workspaceId) {
   }
 
   const sourcePath = await realpath(source.cwd).catch(() => undefined)
-  if (sourcePath === target.path) {
+  if (sourcePath === targetPath) {
     // The conversation already ran in the target directory: attaching the same
     // Session is exact, so no copy and no new identity are needed.
     if (accounted !== undefined) {
@@ -325,11 +346,12 @@ export function rewriteSessionReferences(events, sourceSessionId, targetSessionI
 async function copySession(ctx, snapshot, target) {
   const source = snapshot.session
   const sessionId = `session-${randomUUID()}`
+  const targetDirectory = workspaceDirectory(ctx.workspaceRegistry, target)
   const header = {
     version: source.version,
     id: sessionId,
     createdAt: Date.now(),
-    cwd: target.path,
+    cwd: targetDirectory,
     ...(source.parentSession === undefined ? {} : { parentSession: source.parentSession }),
     isSeeded: source.isSeeded,
     ...(source.origin === undefined ? {} : { origin: source.origin }),
@@ -508,13 +530,16 @@ async function planFromHost(ctx, workspaceId) {
   const home = homedir()
   const registry = ctx.workspaceRegistry
   const workspaces = await Promise.all(
-    registry.list().map(async (workspace) => ({
-      id: String(workspace.id),
-      title: workspace.title,
-      path: workspace.path,
-      realPath: await realpath(workspace.path).catch(() => workspace.path),
-      sessionIds: workspace.sessionIds.map(String),
-    })),
+    registry.list().map(async (workspace) => {
+      const path = workspaceDirectory(registry, workspace) ?? ''
+      return {
+        id: String(workspace.id),
+        title: workspace.title,
+        path,
+        realPath: await realpath(path).catch(() => path),
+        sessionIds: workspace.sessionIds.map(String),
+      }
+    }),
   )
   const scope = workspaceId === undefined ? undefined : workspaces.find((workspace) => workspace.id === workspaceId)
   if (workspaceId !== undefined && scope === undefined) {
@@ -815,8 +840,9 @@ export function planOrganization(input) {
  */
 async function findWorkspaceForFolder(registry, canonical) {
   for (const workspace of registry.list()) {
-    if (typeof workspace.path !== 'string' || workspace.path === '') continue
-    const realPath = await realpath(workspace.path).catch(() => workspace.path)
+    const path = workspaceDirectory(registry, workspace)
+    if (typeof path !== 'string' || path === '') continue
+    const realPath = await realpath(path).catch(() => path)
     if (realPath === canonical) return workspace
   }
   return undefined

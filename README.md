@@ -59,7 +59,7 @@ the sections button appears in the **Workspaces** header.
 
 ## Install
 
-Requires Harness `>=0.2.2-rc.5 <0.4.0-0`. From the plugin market in the app,
+Requires Harness `>=0.4.0-rc.1 <0.5.0-0`. From the plugin market in the app,
 or from a terminal with a DSH profile:
 
 ```sh

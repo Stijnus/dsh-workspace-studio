@@ -47,7 +47,25 @@ const DATA_DIR = "dsh-workspace-studio";
  * a fresh profile or an explicit reset.
  */
 export const name = "workspace-studio-sections";
-export const inject = ["webServer", "connection", "connection.authentication"];
+export const inject = ["webServer", "connection", "connection:authentication"];
+
+/**
+ * Read the main folder of a Workspace on DSH 0.3 and 0.4.
+ * @param registry - Workspace registry.
+ * @param workspace - Workspace record.
+ * @returns absolute directory path, or undefined when unavailable.
+ */
+function workspaceDirectory(registry, workspace) {
+  const environments = registry?.environments;
+  if (environments !== undefined && typeof environments.mainDirectory === "function" && workspace?.defaultEnvironmentId !== undefined) {
+    try {
+      return environments.mainDirectory(workspace.defaultEnvironmentId);
+    } catch {
+      // Fall back to the 0.3 field when the stored environment cannot be read.
+    }
+  }
+  return typeof workspace?.path === "string" ? workspace.path : undefined;
+}
 
 function resolveProfileDir(ctx) {
   try {
@@ -348,7 +366,7 @@ function organizerWorkspaces(ctx) {
       workspaces.push({
         id,
         title: typeof item.title === "string" ? item.title : "",
-        path: typeof item.path === "string" ? item.path : "",
+        path: workspaceDirectory(registry, item) ?? "",
         sessions: Array.isArray(item.sessionIds) ? item.sessionIds.length : 0
       });
     }
@@ -1061,7 +1079,7 @@ export function apply(ctx) {
             }
           };
           const targetPath = canonical(cwd);
-          const workspace = registry.list().find((candidate) => canonical(candidate.path) === targetPath);
+          const workspace = registry.list().find((candidate) => canonical(workspaceDirectory(registry, candidate) ?? "") === targetPath);
           if (!workspace) {
             json(response, 404, { error: "No workspace matches that path." });
             return;

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.13 — 2026-12-29
+
+### Fixed
+
+- **Conversation moves and Organize work on DeepSeek Harness 0.4 again.** The
+  Host read the removed `Workspace.path`; it now resolves the workspace's
+  directory through `environments.mainDirectory(workspace.defaultEnvironmentId)`
+  (with a 0.3 fallback) for moving, organizing, planning, and attaching to a
+  workspace by folder.
+
+### Changed
+
+- Support DeepSeek Harness 0.4.0-rc.1: `engines.dsh` now accepts
+  `>=0.4.0-rc.1 <0.5.0-0` and the Host injects the renamed
+  `connection:authentication` sub-service key.
+
 ## 0.3.12 — 2026-12-24
 
 ### Fixed
