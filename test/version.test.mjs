@@ -31,7 +31,7 @@ test('fetchLatestVersion falls back across registries and encodes scoped names',
   const result = await fetchLatestVersion('@scope/demo', {
     fetchImpl: async (url) => {
       calls.push(url)
-      if (url.startsWith('https://registry.npmjs.org')) throw new Error('down')
+      if (new URL(url).hostname === 'registry.npmjs.org') throw new Error('down')
       return Response.json({ version: '2.0.0' })
     },
   })
@@ -105,7 +105,8 @@ function registryStub(t, answer) {
   const calls = []
   globalThis.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.startsWith('https://registry.npmjs.org') || url.startsWith('https://registry.npmmirror.com')) {
+    const host = new URL(url).hostname
+    if (host === 'registry.npmjs.org' || host === 'registry.npmmirror.com') {
       calls.push(url)
       return answer(url)
     }
