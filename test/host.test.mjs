@@ -142,10 +142,12 @@ test('registers the move and organize endpoints', () => {
     ['exact', '/api/workspace-studio/move'],
     ['exact', '/api/workspace-studio/organize'],
     ['exact', '/api/workspace-studio/delete-session'],
+    ['exact', '/api/workspace-studio/version'],
   ])
   assert.equal(typeof route.handler, 'function')
   assert.equal(typeof route.routes[1].handler, 'function')
   assert.equal(typeof route.routes[2].handler, 'function')
+  assert.equal(typeof route.routes[3].handler, 'function')
 })
 
 test('refuses an unauthenticated call before reading the body', async () => {

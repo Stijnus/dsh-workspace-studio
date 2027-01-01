@@ -14,11 +14,16 @@ window.__ModuleLoader__.load({
 
     const React = require('react')
     const h = React.createElement
+    const ReactDOM = require('react-dom')
 
     const NS = 'workspace-studio'
     const ENDPOINT = '/api/workspace-studio/move'
     const ORGANIZE_ENDPOINT = '/api/workspace-studio/organize'
     const DELETE_ENDPOINT = '/api/workspace-studio/delete-session'
+    const VERSION_ENDPOINT = '/api/workspace-studio/version'
+    const ORGANIZER_ENDPOINT = '/api/workspace-studio/organizer'
+    const PACKAGE_NAME = 'dsh-workspace-studio'
+    const ORGANIZER_INTERVALS = [60, 180, 360, 720, 1440]
     const OVERLAY_SLOT = 'shell.overlay'
     const MOVE_ORDER = 350
     const DELETE_ORDER = 700
@@ -114,6 +119,45 @@ window.__ModuleLoader__.load({
         'activity.subagent': 'running subagents',
         'activity.job': 'background jobs',
         'activity.schedule': 'scheduled tasks',
+        summary: 'Sidebar sections, organizer schedule, and version status.',
+        'settings.loading': 'Loading organizer settings…',
+        'settings.loadFailed': 'Organizer settings could not be loaded.',
+        'settings.retry': 'Retry',
+        'settings.intro': 'Automatic passes let the AI organizer tidy the sidebar sections in the background.',
+        'settings.enabled': 'Automatic organizer passes',
+        'settings.enabledNote': 'An AI pass reviews your workspaces and files them into sections from the default model.',
+        'settings.interval': 'Check every',
+        'settings.intervalNote': 'Automatic passes only run when the sidebar changed.',
+        'settings.interval.hour': 'Every hour',
+        'settings.interval.3hours': 'Every 3 hours',
+        'settings.interval.6hours': 'Every 6 hours',
+        'settings.interval.12hours': 'Every 12 hours',
+        'settings.interval.day': 'Every day',
+        'settings.protectPinned': 'Keep the Pinned section untouched',
+        'settings.protectPinnedNote': 'Workspaces you filed under Pinned stay there and are never reassigned.',
+        'settings.sectionsNote': 'Sections, icons and auto-placement rules are edited with the pencil button next to the Workspaces header.',
+        'settings.saving': 'Saving…',
+        'settings.saved': 'Saved',
+        'settings.saveFailed': 'Could not save. Try again.',
+        versionTitle: 'Version information',
+        versionRailTitle: 'Latest release',
+        versionCheck: 'Check again',
+        versionChecking: 'Checking…',
+        versionUpToDate: 'Up to date',
+        versionAvailable: 'Update available: {version}',
+        versionAhead: 'Ahead of npm',
+        versionAheadDetail: 'This local copy ({current}) is newer than the latest release ({latest}).',
+        versionUnpublished: 'Not published on npm',
+        versionUnpublishedDetail: 'There is no release to compare with this build.',
+        versionUnreachable: 'Couldn’t check for updates',
+        versionUnreachableDetail: 'The npm registry could not be reached. Try again later.',
+        versionUnknown: 'Couldn’t compare versions',
+        versionUnknownDetail: 'Installed {current}, latest {latest}.',
+        versionLastChecked: 'Last checked at {time}',
+        versionCurrent: 'Current version',
+        versionLatest: 'Latest version',
+        versionRelease: 'View release',
+        versionLinkedNote: 'This copy is linked from a local folder. Update its git checkout to pick up a new release.',
       },
       zh: {
         'menu.label': '移动到工作区…',
@@ -194,6 +238,45 @@ window.__ModuleLoader__.load({
         'activity.subagent': '运行中的子代理',
         'activity.job': '后台任务',
         'activity.schedule': '定时任务',
+        summary: '侧边栏分区、整理器计划与版本状态。',
+        'settings.loading': '正在加载整理器设置…',
+        'settings.loadFailed': '无法加载整理器设置。',
+        'settings.retry': '重试',
+        'settings.intro': '自动整理会让 AI 整理器在后台整理侧边栏分区。',
+        'settings.enabled': '自动整理',
+        'settings.enabledNote': 'AI 整理使用默认模型检查工作区并将其归入分区。',
+        'settings.interval': '检查间隔',
+        'settings.intervalNote': '只有侧边栏发生变化时才会运行自动整理。',
+        'settings.interval.hour': '每小时',
+        'settings.interval.3hours': '每 3 小时',
+        'settings.interval.6hours': '每 6 小时',
+        'settings.interval.12hours': '每 12 小时',
+        'settings.interval.day': '每天',
+        'settings.protectPinned': '保留 Pinned 分区不变',
+        'settings.protectPinnedNote': '归入 Pinned 的工作区会留在原处，不会被重新分配。',
+        'settings.sectionsNote': '分区、图标和自动归位规则通过 Workspaces 标题旁的铅笔按钮编辑。',
+        'settings.saving': '正在保存…',
+        'settings.saved': '已保存',
+        'settings.saveFailed': '保存失败，请重试。',
+        versionTitle: '版本信息',
+        versionRailTitle: '最新发布',
+        versionCheck: '重新检查',
+        versionChecking: '正在检查…',
+        versionUpToDate: '已是最新版本',
+        versionAvailable: '有新版本：{version}',
+        versionAhead: '领先于 npm 版本',
+        versionAheadDetail: '本地副本（{current}）比最新发布版本（{latest}）更新。',
+        versionUnpublished: '尚未发布到 npm',
+        versionUnpublishedDetail: '没有可与此构建比较的发布版本。',
+        versionUnreachable: '无法检查更新',
+        versionUnreachableDetail: '无法连接 npm registry，请稍后重试。',
+        versionUnknown: '无法比较版本',
+        versionUnknownDetail: '已安装 {current}，最新 {latest}。',
+        versionLastChecked: '上次检查于 {time}',
+        versionCurrent: '当前版本',
+        versionLatest: '最新版本',
+        versionRelease: '查看发布',
+        versionLinkedNote: '此副本从本地文件夹链接。请更新其 git 检出以获取新版本。',
       },
     }
 
@@ -1437,6 +1520,418 @@ window.__ModuleLoader__.load({
     }
 
 
+
+    const VERSION_CSS = [
+      '.wstudio-version{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:720px;margin-top:24px;padding-top:20px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+      '.wstudio-version__head{display:flex;align-items:center;justify-content:space-between;gap:12px}',
+      '.wstudio-version__title{margin:0;font-size:13px;font-weight:600;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.wstudio-version__check{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.wstudio-version__check:disabled{opacity:.5;cursor:default}',
+      '.wstudio-version__check:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '.wstudio-version__panel{display:flex;align-items:center;gap:12px;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-2)}',
+      '.wstudio-version__glyph{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary)}',
+      '.wstudio-version__glyph[data-tone="info"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.wstudio-version__glyph[data-tone="warn"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-state-warn-primary)}',
+      '.wstudio-version__glyph[data-tone="error"]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent);color:var(--dsw-alias-state-error-primary)}',
+      '.wstudio-version__text{display:grid;gap:2px;min-width:0}',
+      '.wstudio-version__status{font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.wstudio-version__sub{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.wstudio-version__facts{display:flex;flex-wrap:wrap;gap:12px 40px;margin:0}',
+      '.wstudio-version__fact{display:grid;gap:2px}',
+      '.wstudio-version__fact dt{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.wstudio-version__fact dd{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}',
+      '.wstudio-version__footer{display:grid;gap:6px}',
+      '.wstudio-version__link{justify-self:start;font-size:12px;line-height:18px;color:var(--dsw-alias-brand-primary);text-decoration:none}',
+      '.wstudio-version__note{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.wstudio-version__spinner{box-sizing:border-box;width:14px;height:14px;border:2px solid var(--dsw-alias-state-idle-primary,var(--dsw-alias-border-l2));border-top-color:var(--dsw-alias-label-primary);border-radius:50%;animation:wstudio-version-spin .8s linear infinite}',
+      '@keyframes wstudio-version-spin{to{transform:rotate(360deg)}}',
+      '@media (hover:hover){.wstudio-version__check:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}.wstudio-version__link:hover{text-decoration:underline}}',
+      '@media (prefers-reduced-motion:reduce){.wstudio-version__spinner{animation:none}}',
+      '.wstudio-version--rail{max-width:none;margin-top:0;padding-top:0;border-top:0;gap:10px}',
+    ].join('')
+
+    const SETTINGS_CSS = [
+      '.wstudio-settings{display:grid;gap:14px;max-width:720px;min-width:0}',
+      '.wstudio-settings__intro{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.wstudio-settings__rows{display:grid;gap:8px}',
+      '.wstudio-settings__row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 24px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}',
+      '.wstudio-settings__label{display:grid;gap:2px;min-width:0}',
+      '.wstudio-settings__title{font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.wstudio-settings__desc{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.wstudio-settings__note{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.wstudio-settings__status{min-height:18px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.wstudio-settings__error{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:10px;color:var(--dsw-alias-state-error-primary);font-size:13px;line-height:20px}',
+      '.wstudio-settings select{box-sizing:border-box;min-height:32px;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-fill-l3);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+      '.wstudio-settings select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '.wstudio-settings__button{box-sizing:border-box;min-height:30px;padding:4px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-fill-l3);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
+      '.wstudio-settings__button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '.wstudio-switch{box-sizing:border-box;position:relative;flex:0 0 auto;width:36px;height:20px;padding:2px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer}',
+      '.wstudio-switch[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}',
+      '.wstudio-switch:disabled{cursor:default;opacity:.5}',
+      '.wstudio-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '.wstudio-switch__thumb{display:block;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground);transition:transform .12s}',
+      '.wstudio-switch[aria-checked="false"] .wstudio-switch__thumb{background:var(--dsw-alias-switch-thumb)}',
+      '.wstudio-switch[aria-checked="true"] .wstudio-switch__thumb{transform:translate(16px)}',
+      '@media (prefers-reduced-motion:reduce){.wstudio-switch__thumb{transition:none}}',
+      '.wstudio-settings__star{justify-self:start;font-size:12px;line-height:18px;color:var(--dsw-alias-link);text-decoration:none}',
+    ].join('')
+
+    function pad2(value) {
+      return String(value).padStart(2, '0')
+    }
+
+    /** Local wall-clock time of a check, as 24-hour HH:MM. */
+    function formatCheckedAt(milliseconds) {
+      const date = new Date(milliseconds)
+      return pad2(date.getHours()) + ':' + pad2(date.getMinutes())
+    }
+
+    /** Fill `{name}` placeholders in one localized message. */
+    function localized(t, key, values) {
+      let message = t(key)
+      for (const name of Object.keys(values ?? {})) message = message.split('{' + name + '}').join(String(values[name]))
+      return message
+    }
+
+    const ORGANIZER_DEFAULTS = { enabled: true, intervalMinutes: 360, protectPinned: true }
+
+    function normalizeOrganizerSettings(value) {
+      const source = value !== null && typeof value === 'object' ? value : {}
+      const rawInterval = Number(source.intervalMinutes)
+      const intervalMinutes = Number.isFinite(rawInterval)
+        ? Math.min(1440, Math.max(60, Math.round(rawInterval)))
+        : ORGANIZER_DEFAULTS.intervalMinutes
+      return {
+        enabled: source.enabled !== false,
+        intervalMinutes,
+        protectPinned: source.protectPinned !== false,
+      }
+    }
+
+    function intervalLabelKey(minutes) {
+      if (minutes <= 60) return 'settings.interval.hour'
+      if (minutes <= 180) return 'settings.interval.3hours'
+      if (minutes <= 360) return 'settings.interval.6hours'
+      if (minutes <= 720) return 'settings.interval.12hours'
+      return 'settings.interval.day'
+    }
+
+    function StudioSwitch({ checked, label, onChange, disabled }) {
+      return h('button', {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': checked === true ? 'true' : 'false',
+        'aria-label': label,
+        className: 'wstudio-switch',
+        disabled: disabled === true,
+        onClick: () => onChange(checked !== true),
+      }, h('span', { className: 'wstudio-switch__thumb', 'aria-hidden': 'true' }))
+    }
+
+    /**
+     * Organizer preferences on My Plugins -> Workspace studio -> Settings. The
+     * same fields as the AI organizer tab, saved through the same organizer
+     * route into plugin-data organizer.json, so both surfaces stay in sync.
+     */
+    function WorkspaceStudioSettings({ t }) {
+      const [config, setConfig] = React.useState(null)
+      const [failed, setFailed] = React.useState(false)
+      const [saving, setSaving] = React.useState(false)
+      const [message, setMessage] = React.useState('')
+      const sequence = React.useRef(0)
+      const busyRef = React.useRef(false)
+
+      async function load() {
+        const current = ++sequence.current
+        setFailed(false)
+        try {
+          const response = await fetch(ORGANIZER_ENDPOINT, { cache: 'no-store', credentials: 'same-origin' })
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const body = await response.json()
+          if (current !== sequence.current) return
+          setConfig(normalizeOrganizerSettings(body?.config))
+        } catch {
+          if (current !== sequence.current) return
+          setFailed(true)
+        }
+      }
+
+      React.useEffect(() => {
+        void load()
+        return () => { sequence.current += 1 }
+      }, [])
+
+      async function save(patch) {
+        if (busyRef.current || config === null) return
+        const previous = config
+        busyRef.current = true
+        setSaving(true)
+        setMessage('')
+        setConfig({ ...config, ...patch })
+        try {
+          const response = await fetch(ORGANIZER_ENDPOINT, {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(patch),
+          })
+          const body = await response.json().catch(() => null)
+          if (!response.ok || body === null) throw new Error(body?.error ?? ('HTTP ' + response.status))
+          setConfig(normalizeOrganizerSettings(body?.config))
+          setMessage('settings.saved')
+        } catch {
+          setConfig(previous)
+          setMessage('settings.saveFailed')
+        } finally {
+          busyRef.current = false
+          setSaving(false)
+        }
+      }
+
+      function settingRow(titleKey, noteKey, control) {
+        return h('div', { className: 'wstudio-settings__row' },
+          h('div', { className: 'wstudio-settings__label' },
+            h('span', { className: 'wstudio-settings__title' }, t(titleKey)),
+            h('span', { className: 'wstudio-settings__desc' }, t(noteKey)),
+          ),
+          control,
+        )
+      }
+
+      let content
+      if (failed) {
+        content = h('div', { className: 'wstudio-settings__error', role: 'alert' },
+          h('span', null, t('settings.loadFailed')),
+          h('button', { type: 'button', className: 'wstudio-settings__button', onClick: () => { void load() } }, t('settings.retry')),
+        )
+      } else if (config === null) {
+        content = h('p', { className: 'wstudio-settings__note', role: 'status' }, t('settings.loading'))
+      } else {
+        const options = ORGANIZER_INTERVALS.includes(config.intervalMinutes)
+          ? ORGANIZER_INTERVALS
+          : [config.intervalMinutes, ...ORGANIZER_INTERVALS]
+        content = h('div', { className: 'wstudio-settings__rows' },
+          settingRow('settings.enabled', 'settings.enabledNote',
+            h(StudioSwitch, {
+              checked: config.enabled,
+              label: t('settings.enabled'),
+              disabled: saving,
+              onChange: (next) => { void save({ enabled: next }) },
+            }),
+          ),
+          settingRow('settings.interval', 'settings.intervalNote',
+            h('select', {
+              'aria-label': t('settings.interval'),
+              value: String(config.intervalMinutes),
+              disabled: saving,
+              onChange: (event) => { void save({ intervalMinutes: Number(event.target.value) }) },
+            },
+              ...options.map((minutes) => h('option', { key: String(minutes), value: String(minutes) }, t(intervalLabelKey(minutes)))),
+            ),
+          ),
+          settingRow('settings.protectPinned', 'settings.protectPinnedNote',
+            h(StudioSwitch, {
+              checked: config.protectPinned,
+              label: t('settings.protectPinned'),
+              disabled: saving,
+              onChange: (next) => { void save({ protectPinned: next }) },
+            }),
+          ),
+        )
+      }
+
+      return h('div', { className: 'wstudio-settings', 'data-workspace-studio-settings': '' },
+        h('style', null, SETTINGS_CSS),
+        h('p', { className: 'wstudio-settings__intro' }, t('settings.intro')),
+        content,
+        h('p', { className: 'wstudio-settings__note' }, t('settings.sectionsNote')),
+        h('div', { className: 'wstudio-settings__status', role: 'status' }, message === '' ? (saving ? t('settings.saving') : '') : t(message)),
+        h('a', {
+          href: STAR_SUITE_URL,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          title: t('starSuiteTitle'),
+          className: 'wstudio-settings__star',
+        }, '\u2605 ' + t('starSuite')),
+      )
+    }
+
+    /** Inline refresh glyph; built when rendered so the module factory never calls h at load time. */
+    function RefreshGlyph() {
+      return h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'M13 8a5 5 0 1 1-1.5-3.6' }),
+        h('path', { d: 'M13.4 2.8v3h-3' }),
+      )
+    }
+
+    const VERSION_GLYPH_PATHS = {
+      ok: [['path', { key: 'check', d: 'M3.2 8.4l3 3 6.6-6.8' }]],
+      info: [
+        ['path', { key: 'shaft', d: 'M8 2.6v8.2' }],
+        ['path', { key: 'head', d: 'M4.8 7.6L8 10.8l3.2-3.2' }],
+        ['path', { key: 'base', d: 'M3 13.4h10' }],
+      ],
+      warn: [
+        ['path', { key: 'triangle', d: 'M8 2.4l6 10.4H2z' }],
+        ['path', { key: 'mark', d: 'M8 6.2v3.4' }],
+        ['circle', { key: 'dot', cx: 8, cy: 11.6, r: 0.6, fill: 'currentColor', stroke: 'none' }],
+      ],
+      error: [
+        ['circle', { key: 'circle', cx: 8, cy: 8, r: 5.6 }],
+        ['path', { key: 'x1', d: 'M5.8 5.8l4.4 4.4' }],
+        ['path', { key: 'x2', d: 'M10.2 5.8l-4.4 4.4' }],
+      ],
+    }
+
+    function VersionGlyph({ tone }) {
+      const paths = VERSION_GLYPH_PATHS[tone] ?? VERSION_GLYPH_PATHS.warn
+      return h('span', { className: 'wstudio-version__glyph', 'data-tone': tone, 'aria-hidden': 'true' },
+        h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+          ...paths.map(([type, props]) => h(type, props))),
+      )
+    }
+
+    /**
+     * Version information on the bundle's Plugins page. The Host asks npm for
+     * the latest release; this card compares it with the running package and
+     * lets the user ask again. A linked local copy is never replaced here.
+     */
+    function VersionInformation({ t, variant }) {
+      const rail = variant === 'rail'
+      const [result, setResult] = React.useState(null)
+      const [failed, setFailed] = React.useState(false)
+      const [busy, setBusy] = React.useState(true)
+      const sequence = React.useRef(0)
+
+      async function load(refresh) {
+        const current = ++sequence.current
+        setBusy(true)
+        setFailed(false)
+        try {
+          const response = await fetch(VERSION_ENDPOINT + (refresh ? '?refresh=1' : ''), { headers: { accept: 'application/json' } })
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const value = await response.json()
+          if (current !== sequence.current) return
+          setResult(value)
+        } catch {
+          if (current !== sequence.current) return
+          setFailed(true)
+        } finally {
+          if (current === sequence.current) setBusy(false)
+        }
+      }
+
+      React.useEffect(() => {
+        void load(false)
+        return () => { sequence.current += 1 }
+      }, [])
+
+      let tone = 'ok'
+      let title = t('versionChecking')
+      let sub = null
+      const checkedAt = result !== null && typeof result === 'object' && Number.isFinite(result.checkedAt)
+        ? formatCheckedAt(result.checkedAt)
+        : null
+      if (failed) {
+        tone = 'error'
+        title = t('versionUnreachable')
+        sub = t('versionUnreachableDetail')
+      } else if (result !== null && typeof result === 'object') {
+        if (result.status === 'update-available') {
+          tone = 'info'
+          title = localized(t, 'versionAvailable', { version: result.latest })
+          sub = checkedAt === null ? null : localized(t, 'versionLastChecked', { time: checkedAt })
+        } else if (result.status === 'ahead') {
+          tone = 'info'
+          title = t('versionAhead')
+          sub = localized(t, 'versionAheadDetail', { current: result.current, latest: result.latest })
+        } else if (result.status === 'unpublished') {
+          tone = 'warn'
+          title = t('versionUnpublished')
+          sub = t('versionUnpublishedDetail')
+        } else if (result.status === 'unknown') {
+          tone = 'warn'
+          title = t('versionUnknown')
+          sub = localized(t, 'versionUnknownDetail', { current: result.current, latest: result.latest })
+        } else if (result.status === 'unreachable') {
+          tone = 'error'
+          title = t('versionUnreachable')
+          sub = t('versionUnreachableDetail')
+        } else {
+          title = t('versionUpToDate')
+          sub = checkedAt === null ? null : localized(t, 'versionLastChecked', { time: checkedAt })
+        }
+      }
+
+      const facts = result !== null && typeof result === 'object'
+        && (rail ? typeof result.latest === 'string' : typeof result.current === 'string')
+        ? h('dl', { className: 'wstudio-version__facts' },
+          rail ? null : h('div', { className: 'wstudio-version__fact' }, h('dt', null, t('versionCurrent')), h('dd', null, result.current)),
+          typeof result.latest === 'string'
+            ? h('div', { className: 'wstudio-version__fact' }, h('dt', null, t('versionLatest')), h('dd', null, result.latest))
+            : null,
+          )
+        : null
+      const footer = result !== null && typeof result === 'object' && result.status === 'update-available'
+        ? h('div', { className: 'wstudio-version__footer' },
+          typeof result.releaseUrl === 'string'
+            ? h('a', { className: 'wstudio-version__link', href: result.releaseUrl, target: '_blank', rel: 'noopener noreferrer' }, t('versionRelease'))
+            : null,
+          h('p', { className: 'wstudio-version__note' }, t('versionLinkedNote')),
+          )
+        : null
+
+      return h('div', {
+        className: rail ? 'wstudio-version wstudio-version--rail' : 'wstudio-version',
+        'data-plugin-version-check': busy && result === null ? 'checking' : failed ? 'error' : (result?.status ?? 'unknown'),
+      },
+        h('style', null, VERSION_CSS),
+        h('div', { className: 'wstudio-version__head' },
+          h('h4', { className: 'wstudio-version__title' }, t(rail ? 'versionRailTitle' : 'versionTitle')),
+          h('button', { type: 'button', className: 'wstudio-version__check', disabled: busy, onClick: () => { void load(true) } },
+            h(RefreshGlyph),
+            h('span', null, busy ? t('versionChecking') : t('versionCheck')),
+          ),
+        ),
+        h('div', { className: 'wstudio-version__panel', role: 'status', 'aria-live': 'polite' },
+          busy && result === null
+            ? h('span', { className: 'wstudio-version__spinner', 'aria-hidden': 'true' })
+            : h(VersionGlyph, { tone }),
+          h('div', { className: 'wstudio-version__text' },
+            h('span', { className: 'wstudio-version__status' }, title),
+            sub === null ? null : h('span', { className: 'wstudio-version__sub' }, sub),
+          ),
+        ),
+        facts,
+        footer,
+      )
+    }
+
+    const VERSION_RAIL_SELECTOR = '[data-plugin-detail="' + PACKAGE_NAME + '"] [data-package-info]'
+
+    /**
+     * The plugin page owns the right-hand version rail but declares no slot inside
+     * it. Mount the status card as the rail's last child, after the native version
+     * facts, so it stays beside the settings instead of scrolling below the form.
+     */
+    function VersionRail({ t }) {
+      const [mount, setMount] = React.useState(null)
+      React.useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return undefined
+        const aside = document.querySelector(VERSION_RAIL_SELECTOR)
+        if (aside === null || typeof aside.append !== 'function') return undefined
+        const container = document.createElement('div')
+        container.className = 'wstudio-version-rail'
+        container.setAttribute('data-plugin-version-rail', '')
+        aside.append(container)
+        setMount(container)
+        return () => { container.remove() }
+      }, [])
+      if (mount === null) return null
+      return ReactDOM.createPortal(h(VersionInformation, { t, variant: 'rail' }), mount)
+    }
+
+
     return {
       inject: ['slots', 'locale', 'contextMenus'],
       apply(ctx) {
@@ -1568,6 +2063,18 @@ window.__ModuleLoader__.load({
             DeleteDialogEntry,
           ),
         )
+
+        // My Plugins -> Workspace studio -> Settings: the organizer preferences
+        // the sidebar editor already uses, saved through the same host route.
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
+          { name: 'plugins.bundle.config', key: PACKAGE_NAME },
+          (props) => props?.view === 'summary' ? h('span', null, t('summary')) : h(WorkspaceStudioSettings, { t }),
+        ))
+        // Version status beside the settings for this locally linked bundle.
+        ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register(
+          { name: 'plugins.bundle.settings', id: 'workspace-studio-version', order: 60, label: () => t('versionTitle') },
+          (props) => props?.subject?.pkg?.name === PACKAGE_NAME ? h(VersionRail, { t }) : null,
+        ))
       },
     }
     }

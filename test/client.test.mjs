@@ -25,6 +25,9 @@ function loadClient(workspaces = WORKSPACES) {
       return { current: null }
     },
   }
+  const reactDom = {
+    createPortal: (children, container) => ({ type: 'portal', children, container }),
+  }
   let definition
   const window = {
     __ModuleLoader__: {
@@ -42,7 +45,7 @@ function loadClient(workspaces = WORKSPACES) {
     setTimeout,
     clearTimeout,
   })
-  const module = definition.factory((name) => (name === 'react' ? react : {}))
+  const module = definition.factory((name) => (name === 'react' ? react : name === 'react-dom' ? reactDom : {}))
   const ctx = {
     locale: { bind: () => (key) => key === 'dialog.description' ? 'Copy {title}' : key, register() {} },
     effect(fn) {
@@ -142,6 +145,13 @@ test('registers the structured session actions, icons, and dialog overlays', () 
     assert.ok(overlay, 'overlay ' + id + ' exists')
     assert.equal(overlay.spec.name, 'shell.overlay')
   }
+
+  const bundleConfig = registrations.find((entry) => entry.spec.name === 'plugins.bundle.config')
+  assert.ok(bundleConfig, 'the My Plugins Settings tab config is registered')
+  assert.equal(bundleConfig.spec.key, 'dsh-workspace-studio')
+  const bundleSettings = registrations.find((entry) => entry.spec.name === 'plugins.bundle.settings')
+  assert.ok(bundleSettings, 'the version rail portal is registered')
+  assert.equal(bundleSettings.spec.id, 'workspace-studio-version')
 
   assert.equal(registrations.filter((entry) => entry.spec.id === 'rename').length, 0, 'the native Rename row is no longer shadowed')
   assert.equal(registrations.filter((entry) => entry.spec.id === 'delete-conversation').length, 0, 'no legacy delete row')

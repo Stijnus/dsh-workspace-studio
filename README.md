@@ -126,6 +126,26 @@ Sections are drawn only with **Group by → WorkSpace**; **Workspace Tree** and
 session row inside its workspace group, and its group moves to the front of the
 section. The order is visual only.
 
+### Plugin page
+
+**My Plugins → Workspace studio → Settings** shows the organizer preferences
+that the **AI organizer** tab already edits: automatic passes, the cadence and
+keeping **Pinned** untouched. They save through the same host route into
+`plugin-data/dsh-workspace-studio/organizer.json`; sections, icons and
+auto-placement rules are still edited with the pencil button in the sidebar.
+
+In the plugin page's right-hand **Version information** rail, below the native
+Current version, Code source and Package name facts, a **Latest release** card
+compares the installed version with the latest npm release and offers **Check
+again**, so it stays beside the settings instead of scrolling below the form.
+When a newer release exists it shows the version and links to its GitHub
+release. A copy installed with `link:` or from a local checkout is never
+replaced by that check, so update the checkout or install the new release from
+npm. The Host route `GET /api/workspace-studio/version` asks the npm registry
+(with npm's mainland mirror as fallback), caches a successful answer for five
+minutes, and reports unpublished and unreachable states instead of failing the
+page. **Check again** asks again immediately.
+
 ### Moving a conversation
 
 The moved conversation appears under the target workspace with its full history
@@ -196,7 +216,7 @@ AI 整理器默认开启，每 6 小时检查一次（可选 1、3、6、12 小�
 ## How it works
 
 - **Two Host rows** — `workspace-studio-moves` (`index.js`) owns moves,
-  organize and delete; `workspace-studio-sections` (`sections.js`) owns the
+  organize, delete and the version check; `workspace-studio-sections` (`sections.js`) owns the
   section plan, the AI organizer and branch order. All routes are same-origin
   under `/api/workspace-studio/` and require the owner session.
 - **Sections** — a browser view layer over the host's own
