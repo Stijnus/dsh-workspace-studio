@@ -52,6 +52,17 @@ const PACKAGE_NAME = 'dsh-workspace-studio'
 const REPOSITORY_URL = 'https://github.com/Stijnus/dsh-workspace-studio'
 const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
+/** Read the installed manifest on each request so a linked bump shows at once. */
+function currentVersion() {
+  try {
+    const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+    if (typeof version === 'string' && version !== '') return version
+  } catch {
+    // A missing or unreadable manifest leaves the loaded version.
+  }
+  return packageJson.version
+}
+
 /** DSH Session ids are one path segment; this also keeps them safe as filenames. */
 const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
 
@@ -128,7 +139,7 @@ export function apply(ctx) {
   )
   const versionProbe = createVersionProbe({
     name: PACKAGE_NAME,
-    current: packageJson.version,
+    current: currentVersion,
     repository: REPOSITORY_URL,
   })
   ctx.effect(() =>
@@ -537,7 +548,7 @@ async function serveVersion(ctx, probe, request, response) {
   } catch {
     respond(response, 200, {
       name: PACKAGE_NAME,
-      current: packageJson.version,
+      current: currentVersion(),
       latest: null,
       status: 'unreachable',
       registry: null,
