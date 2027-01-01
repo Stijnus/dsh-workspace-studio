@@ -664,8 +664,8 @@ test('the plan endpoint scopes to one workspace and leaves other workspaces alon
         ],
       },
       get(name) {
-        return name === 'sessionProjectionCache'
-          ? { cachedSnapshot: () => ({ values: { title: '' } }) }
+        return name === 'sessionProjections'
+          ? { getProjectionsFromCache: () => ({ values: { title: '' } }) }
           : undefined
       },
     })
@@ -683,6 +683,62 @@ test('the plan endpoint scopes to one workspace and leaves other workspaces alon
     assert.equal(plan.targets[0].path, await realpath(project))
     assert.deepEqual(plan.targets[0].sessions.map((session) => [session.sessionId, session.mode]), [['s3', 'attach']])
     assert.equal(plan.stays.some((session) => session.sessionId === 's2'), false, 's2 is not in this plan')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the plan reads conversation titles through sessionProjections.getProjectionsFromCache', async () => {
+  // DSH 0.4 removed cachedSnapshot from sessionProjectionCache; a title must come from the
+  // shipped projection registry or the organizer cannot match a catch-all conversation to its project.
+  const root = await mkdtemp(join(tmpdir(), 'qzv-'))
+  try {
+    const project = join(root, 'zz-unique-project')
+    const nested = join(root, 'zz-nested-workspace')
+    await mkdir(project)
+    await mkdir(nested)
+    const catchAll = { id: 'w1', title: 'Catch all', path: root, sessionIds: ['s-titled', 's-blank'] }
+    const child = { id: 'w2', title: 'Nested', path: nested, sessionIds: [] }
+    const titles = new Map([['s-titled', 'Continue the zz-unique-project refactor'], ['s-blank', null]])
+    const calls = []
+    const route = captureRoute({
+      admit: () => ({ peer: { principal: { kind: 'owner' } } }),
+      workspaceRegistry: { list: () => [catchAll, child], archivedSessionIds: [], pinnedSessionIds: [] },
+      sessionQuery: {
+        listSessions: async () => [
+          { header: { id: 's-titled', cwd: root } },
+          { header: { id: 's-blank', cwd: root } },
+        ],
+      },
+      get(name) {
+        if (name !== 'sessionProjections') return undefined
+        return {
+          getProjectionsFromCache: (header, keys, options) => {
+            calls.push({ id: header.id, keys, acceptLowerFormatVersion: options?.acceptLowerFormatVersion })
+            const title = titles.get(header.id)
+            return { asOfSeq: 1, values: typeof title === 'string' ? { title } : {}, meta: {} }
+          },
+        }
+      },
+    })
+    const organize = route.routes.find((candidate) => candidate.path === '/api/workspace-studio/organize')
+    const { req, emit } = request('POST', 'application/json', JSON.stringify({ mode: 'plan' }))
+    const res = fakeResponse()
+    const pending = organize.handler(req, res)
+    emit()
+    await pending
+    assert.equal(res.status, 200)
+    const plan = JSON.parse(res.body).plan
+    assert.deepEqual(calls.map((call) => call.id).sort(), ['s-blank', 's-titled'], 'every row asks the projection registry')
+    assert.deepEqual(calls[0].keys, ['title'], 'the title key is requested, not a whole snapshot')
+    assert.equal(calls[0].acceptLowerFormatVersion, true, 'older stored records still lend their title')
+    const projectReal = await realpath(project)
+    const target = plan.targets.find((group) => group.realPath === projectReal)
+    assert.ok(target, 'the titled conversation is filed into its project workspace')
+    assert.deepEqual(target.sessions.map((session) => [session.sessionId, session.mode]), [['s-titled', 'move']])
+    const blank = plan.stays.find((session) => session.sessionId === 's-blank')
+    assert.ok(blank, 'a conversation with no title stays in place instead of being misfiled')
+    assert.equal(blank.reason, 'no-project-match')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
