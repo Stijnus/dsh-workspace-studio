@@ -16,12 +16,16 @@
  *   `{ mode: 'apply', targets }` applies the selected workspace groups.
  * - `POST /api/workspace-studio/delete-session` — `{ sessionId }` permanently removes one closed
  *   conversation's stored log, after the Client confirms destruction.
+ * - `GET /api/workspace-studio/version` — compares the running package with the latest npm
+ *   release for the Plugins page rail; `?refresh=1` bypasses the five-minute cache.
  */
 
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { lstat, readdir, realpath, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, parse, sep } from 'node:path'
+import { createVersionProbe } from './lib/version-check.js'
 
 export const name = 'workspace-studio-moves'
 
@@ -41,6 +45,12 @@ const MAX_ORGANIZE_BODY_BYTES = 64 * 1024
 
 /** Same-origin endpoint that permanently deletes one stored conversation. */
 const DELETE_SESSION_ENDPOINT = '/api/workspace-studio/delete-session'
+
+/** Same-origin endpoint that compares the running package with the latest npm release. */
+const VERSION_ENDPOINT = '/api/workspace-studio/version'
+const PACKAGE_NAME = 'dsh-workspace-studio'
+const REPOSITORY_URL = 'https://github.com/Stijnus/dsh-workspace-studio'
+const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 /** DSH Session ids are one path segment; this also keeps them safe as filenames. */
 const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
@@ -114,6 +124,18 @@ export function apply(ctx) {
       kind: 'exact',
       path: DELETE_SESSION_ENDPOINT,
       handler: (request, response) => serveDeleteSession(ctx, request, response),
+    }),
+  )
+  const versionProbe = createVersionProbe({
+    name: PACKAGE_NAME,
+    current: packageJson.version,
+    repository: REPOSITORY_URL,
+  })
+  ctx.effect(() =>
+    ctx.webServer.register({
+      kind: 'exact',
+      path: VERSION_ENDPOINT,
+      handler: (request, response) => serveVersion(ctx, versionProbe, request, response),
     }),
   )
 }
@@ -465,6 +487,65 @@ function admitOwnerJson(ctx, request, response) {
     return false
   }
   return true
+}
+
+/**
+ * Admit one owner-scoped read request, answering the refusal itself. Unlike
+ * write requests this does not require a JSON body.
+ * @param ctx - host context.
+ * @param request - incoming HTTP request.
+ * @param response - outgoing HTTP response.
+ * @returns whether the caller may continue.
+ */
+function admitOwnerRead(ctx, request, response) {
+  let admission
+  try {
+    admission = ctx.connection.admit(request)
+  } catch {
+    admission = { rejection: 403 }
+  }
+  if (admission !== null && typeof admission === 'object' && 'rejection' in admission) {
+    const status = admission.rejection === 401 ? 401 : 403
+    respond(response, status, failure(
+      status === 401 ? 'unauthorized' : 'forbidden',
+      status === 401 ? 'This browser is not signed in.' : 'Only the owner may check the version.',
+    ))
+    return false
+  }
+  if (admission?.peer?.principal?.kind !== 'owner') {
+    respond(response, 403, failure('forbidden', 'Only the owner may check the version.'))
+    return false
+  }
+  return true
+}
+
+/**
+ * Report the latest npm release beside the running version for a linked copy.
+ * The probe caches a successful answer for five minutes; `?refresh=1` (Check
+ * again) asks the registry again. Registry failures become a status value so
+ * the Plugins page can show a retryable message instead of an HTTP error.
+ */
+async function serveVersion(ctx, probe, request, response) {
+  if (!admitOwnerRead(ctx, request, response)) return
+  if (request.method !== 'GET') {
+    respond(response, 405, failure('method-not-allowed', 'Version checks must use GET.'))
+    return
+  }
+  const url = new URL(request.url ?? VERSION_ENDPOINT, 'http://localhost')
+  try {
+    respond(response, 200, await probe(url.searchParams.get('refresh') === '1'))
+  } catch {
+    respond(response, 200, {
+      name: PACKAGE_NAME,
+      current: packageJson.version,
+      latest: null,
+      status: 'unreachable',
+      registry: null,
+      npmUrl: `https://www.npmjs.com/package/${PACKAGE_NAME}`,
+      releaseUrl: `${REPOSITORY_URL}/releases/latest`,
+      checkedAt: Date.now(),
+    })
+  }
 }
 
 /**

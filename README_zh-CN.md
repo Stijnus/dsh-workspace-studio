@@ -67,6 +67,21 @@ token。**Run now** 可立即运行。**Keep Pinned untouched** 锁定 `Pinned` 
 `plugin-data/dsh-workspace-studio/organizer-log.json`。工作区标题、路径和分区方案会
 发送给当前默认模型，其余数据留在本机。
 
+## 插件页面：设置与最新发布
+
+**我的插件 → 工作区工作室 → 设置** 显示与侧边栏 **AI organizer** 标签页相同的整理器
+偏好：自动整理开关、检查间隔以及保留 `Pinned` 分区不变。它们通过同一条 Host 路由
+保存到 `plugin-data/dsh-workspace-studio/organizer.json`；分区、图标和自动归位规则
+仍在侧边栏用铅笔按钮编辑。
+
+插件页右侧的 **Version information** 栏会在原生的当前版本、代码来源与包名下方显示
+**Latest release** 卡片，把已安装版本与 npm 最新发布版本比较，并提供 **Check again**，
+因此它会一直显示在设置旁边，而不是排在表单下方。有新版本时会显示版本号和 GitHub
+发布链接。通过 `link:` 或本地检出安装的副本不会被自动替换，请更新检出或从 npm 安装
+新版本。Host 路由 `GET /api/workspace-studio/version` 会请求 npm registry（回退到国内
+镜像），成功结果缓存五分钟，并以状态值报告未发布或无法连接，而不是让页面报错；
+**Check again** 会立即重新请求。
+
 ## 移动、整理与删除
 
 - **Move to workspace…**：复制完整记录到目标工作区的新会话，并归档原会话。移动后

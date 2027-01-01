@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## 0.3.15 — 2027-01-01
+
+### Added
+
+- **My Plugins → Workspace studio → Settings** now shows the organizer
+  preferences (automatic passes, check interval, keep Pinned untouched) that
+  the sidebar's AI organizer tab edits, saved through the same host route into
+  `plugin-data/dsh-workspace-studio/organizer.json`.
+- **Latest release** in the plugin page's right-hand **Version information**
+  rail (below the native Current version, Code source and Package name facts)
+  compares the installed version with the latest npm release, shows the latest
+  version and the time of the last check, links to a newer GitHub release, and
+  has **Check again**. It stays beside the settings form instead of scrolling
+  below it; the card is mounted into the rail with a React portal because DSH
+  exposes no slot inside that rail. The Host route
+  `GET /api/workspace-studio/version` reads the npm registry (with npm's
+  mainland mirror as fallback), caches a successful answer for five minutes,
+  and reports unpublished and unreachable states instead of failing the page.
+  `?refresh=1` bypasses the cache.
+
 ## 0.3.14 — 2027-01-01
 
 ### Fixed
