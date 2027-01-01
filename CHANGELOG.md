@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 0.3.14 — 2027-01-01
+
 ### Fixed
 
 - **Organize reads conversation titles through the shipped projection reader.**
