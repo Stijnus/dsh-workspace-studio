@@ -522,6 +522,31 @@ async function serveOrganize(ctx, request, response) {
 }
 
 /**
+ * Latest durable title of one Session, read through the shipped projection registry.
+ *
+ * DSH 0.4 removed the `cachedSnapshot` reader on `sessionProjectionCache`; the supported
+ * header-only cache read is `sessionProjections.getProjectionsFromCache(header, keys, options)`,
+ * which returns the stored views without folding the log. Passing `acceptLowerFormatVersion`
+ * mirrors the host's own session list (api-session.list), so a record written under an earlier
+ * Session format still lends its title.
+ *
+ * @param projections - the `sessionProjections` service, when the profile provides it.
+ * @param header - the Session header that identifies the cached record.
+ * @returns the durable title, or '' when it is unavailable or still unset.
+ */
+function sessionTitleFromProjections(projections, header) {
+  if (projections === undefined || projections === null) return ''
+  if (typeof projections.getProjectionsFromCache !== 'function') return ''
+  try {
+    const snapshot = projections.getProjectionsFromCache(header, ['title'], { acceptLowerFormatVersion: true })
+    const title = snapshot?.values?.title
+    return typeof title === 'string' ? title : ''
+  } catch {
+    return ''
+  }
+}
+
+/**
  * Gather the live facts the planner needs and build a preview.
  * @param ctx - host context.
  * @returns the organization plan.
@@ -545,7 +570,7 @@ async function planFromHost(ctx, workspaceId) {
   if (workspaceId !== undefined && scope === undefined) {
     throw new MoveError(404, 'workspace-not-found', 'That workspace no longer exists.')
   }
-  const cache = ctx.get('sessionProjectionCache')
+  const projections = ctx.get('sessionProjections')
   const accounted = new Map()
   for (const workspace of workspaces) for (const sessionId of workspace.sessionIds) accounted.set(sessionId, workspace)
   const records = await ctx.sessionQuery.listSessions()
@@ -554,14 +579,7 @@ async function planFromHost(ctx, workspaceId) {
     const header = record.header
     const sessionId = String(header.id)
     const cwd = typeof header.cwd === 'string' ? await realpath(header.cwd).catch(() => header.cwd) : undefined
-    let title = ''
-    if (cache !== undefined) {
-      try {
-        title = String(cache.cachedSnapshot?.(header)?.values?.title ?? '')
-      } catch {
-        title = ''
-      }
-    }
+    const title = sessionTitleFromProjections(projections, header)
     const workspace = accounted.get(sessionId)
     sessions.push({
       sessionId,

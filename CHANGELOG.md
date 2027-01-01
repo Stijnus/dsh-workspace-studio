@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Organize reads conversation titles through the shipped projection reader.**
+  The Host asked `sessionProjectionCache.cachedSnapshot`, which DeepSeek Harness
+  0.4 removed, so every title was empty and catch-all conversations never matched
+  a project workspace. Titles now come from
+  `sessionProjections.getProjectionsFromCache(header, ['title'], {
+  acceptLowerFormatVersion: true })`. The Host test now stubs that real service and
+  asserts that a titled conversation is filed while an untitled one stays put.
+
 ## 0.3.13 — 2026-12-29
 
 ### Fixed
