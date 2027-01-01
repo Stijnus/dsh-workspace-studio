@@ -1,14 +1,27 @@
 # Releasing
 
-Releases start by pushing a `v*` tag. Two workflows run on that tag:
+> **Shared release pipeline (current).** `.github/workflows/release.yml` is a
+> thin caller of the reusable workflow in
+> [`Stijnus/dsh-plugin-workflows`](https://github.com/Stijnus/dsh-plugin-workflows).
+> A `v*` tag validates the tag, installs, typechecks/builds/tests, publishes to
+> npm with provenance, creates the GitHub Release with the exact npm tarball and
+> SHA-256, and purges jsDelivr. **The suite index update is automatic**; this
+> repository's own `market-index.json` stays a manual PR because `main` is
+> protected against bot pushes (the caller sets `sync_own_index: false`).
+> `workflow_dispatch` is a dry run; set `sync_index=true` to refresh the suite
+> index for an already published version. Trusted-publishing setup and the
+> release steps below remain valid unless they mention a separate
+> `github-release.yml`.
 
-- `.github/workflows/release.yml` checks the tag against `package.json`, runs
-  the tests and publishes to npm with a provenance attestation.
-- `.github/workflows/github-release.yml` creates the GitHub Release when one
-  does not exist yet.
+Releases start by pushing a `v*` tag. The shared release workflow checks the
+tag against `package.json`, runs the tests and optional checks, publishes to
+npm with a provenance attestation, creates the GitHub Release with the verified
+npm tarball and checksum, and records the publish time.
 
-Neither workflow updates `market-index.json`; do that after npm confirms the
-version.
+Because `main` is protected against bot pushes, the caller sets
+`sync_own_index: false`. The shared workflow updates the suite index
+`Stijnus/dsh-composer-predictions/market-index.json` automatically, while this
+repository's own `market-index.json` remains a manual PR (see "Market index").
 
 ## Trusted publishing
 
@@ -108,6 +121,12 @@ publishes with provenance. A version already present in the registry is skipped,
 so re-running a tag is safe.
 
 ## Market index
+
+**Automated suite index + manual own index.** The shared release workflow
+updates the suite index in `Stijnus/dsh-composer-predictions` automatically
+after npm confirms the version. This repository's own index still needs the
+manual PR below because `main` is protected against the bot push (the caller
+sets `sync_own_index: false`).
 
 `market-index.json` is a format-1 DSH market index that lists this package so a
 Discover tab can show it. It names `dsh-workspace-studio` and carries one version
